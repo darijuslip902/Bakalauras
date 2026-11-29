@@ -1,5 +1,6 @@
 {% extends "internal_base.html" %}
 {% import "_macros.html" as ui %}
+{% import "_workflow.html" as wf %}
 {% block title %}{% if report %}Klaida #{{ report.id }}{% else %}Pranešimas nerastas{% endif %}{% endblock %}
 {% block content %}
 <p><a href="/dashboard">&larr; Atgal į klaidų sąrašą</a></p>
@@ -24,6 +25,7 @@
     <div class="card-head">
       <h2 id="classification-heading">Klasifikacija</h2>
       {% if confirmed %}<span class="badge state-confirmed">Patvirtinta</span>{% else %}<span class="badge state-pending">Laukia patvirtinimo</span>{% endif %}
+      {% if routing %}{{ wf.unreliable_badge(routing) }}{% endif %}
     </div>
 
     <h3>Patvirtinta klasifikacija</h3>
@@ -127,6 +129,9 @@
       </form>
     </details>
   </section>
+
+  {{ wf.comments_section(comments, "/dashboard/reports/" ~ report.id ~ "/comments", session, comment_max_length, comment_form) }}
+  {{ wf.history_section(activity, action_labels, status_labels, category_labels) }}
   </div>
 
   <aside class="card" aria-labelledby="info-heading">
@@ -157,8 +162,26 @@
     <p class="muted small">
       {% if routing.routing_state == "queue" %}Klaidą mato visi šios kategorijos programuotojai ({{ routing.developer_count }}).
       {% elif routing.routing_state == "no_developer" %}Šiai kategorijai nepriskirtas nė vienas aktyvus programuotojas – priskirkite jį puslapyje <a href="/admin/users">Naudotojai</a>.
-      {% else %}Kategorija nenustatyta, „Kita“ arba automatinė prognozė nepatikima: patvirtinkite klasifikaciją, kad klaida patektų į programuotojų eilę.{% endif %}
+      {% else %}Kategorija nenustatyta, „Kita“ arba naujausia automatinė prognozė nepavyko: patvirtinkite klasifikaciją, kad klaida patektų į programuotojų eilę.{% endif %}
     </p>
+    {% if routing.category_unreliable %}<p class="notice warning" role="status">Kategoriją nustatė modelis su žemu įverčiu (&lt; 0,40) arba nepatikimai apdorojęs lietuvišką tekstą. Klaida vis tiek paskirstyta – patikrinkite kategoriją.</p>{% endif %}
+
+    <h3>Atsakingas programuotojas</h3>
+    <p>{% if routing.assignee_username %}<strong>{{ routing.assignee_username }}</strong>{% else %}<span class="muted">Nepriskirta</span>{% endif %}</p>
+    {% if assignees or routing.assigned_user_id %}
+    <form class="status-form" method="post" action="/dashboard/reports/{{ report.id }}/assignment">
+      <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
+      <label for="assignee">Priskirti</label>
+      <select id="assignee" name="assignee_id">
+        <option value="">— Nepriskirta —</option>
+        {% for user in assignees %}
+        <option value="{{ user.id }}"{% if routing.assigned_user_id == user.id %} selected{% endif %}>{{ user.username }}</option>
+        {% endfor %}
+      </select>
+      <button type="submit" class="secondary">Išsaugoti priskyrimą</button>
+    </form>
+    {% endif %}
+    <p class="muted small">Galima priskirti tik aktyvų programuotoją su šios kategorijos specializacija.</p>
     {% endif %}
   </aside>
 </div>

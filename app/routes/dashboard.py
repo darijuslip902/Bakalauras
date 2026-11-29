@@ -20,7 +20,6 @@ from app.services.bug_report_service import (
     get_routed_report,
     list_bug_reports,
     routing_summary,
-    update_status,
 )
 from app.services.classification_service import (
     confirm_classification,
@@ -38,6 +37,18 @@ from app.services.prediction_service import (
     latest_predictions,
 )
 
+from app.services.workflow_service import (
+    ACTION_LABELS,
+    COMMENT_MAX_LENGTH,
+    WorkflowError,
+    activity_log,
+    add_comment,
+    admin_assign,
+    change_status as workflow_change_status,
+    eligible_assignees,
+    list_comments,
+)
+
 router = APIRouter()
 templates = Jinja2Templates(directory=Path(__file__).resolve().parent.parent / "templates")
 
@@ -48,6 +59,9 @@ _MESSAGES = {
     "classified": "Automatinė klasifikacija atnaujinta. Patvirtintos žymos nepakeistos.",
     "confirmed": "Klasifikacija patvirtinta.",
     "confirm_unchanged": "Klasifikacija nepakeista: pasirinktos tos pačios reikšmės.",
+    "assignment_updated": "Atsakingas programuotojas atnaujintas.",
+    "assignment_unchanged": "Priskyrimas nepakeistas.",
+    "comment_added": "Komentaras pridėtas.",
 }
 
 
@@ -133,14 +147,20 @@ def _render_detail(
     conn: sqlite3.Connection | None = None,
     form: dict[str, str] | None = None,
     field_errors: dict[str, str] | None = None,
+    comment_form: dict[str, str] | None = None,
 ) -> HTMLResponse:
     """Detalių puslapis. Su `conn` papildomai įkeliamos prognozės ir patvirtinimų istorija."""
     predictions: dict = {}
     history: list = []
     confirmed = False
     routing = None
+    comments: list = []
+    activity: list = []
+    assignees: list = []
     if report is not None and conn is not None:
         routing = get_routed_report(conn, report["id"])  # 6B: kur klaida paskirstyta
+        comments, activity = list_comments(conn, report["id"]), activity_log(conn, report["id"])
+        assignees = eligible_assignees(conn, routing["routed_category"])
         predictions = latest_predictions(conn, report["id"])
         history = confirmation_history(conn, report["id"])
         confirmed = is_confirmed(report)
@@ -153,6 +173,8 @@ def _render_detail(
         review_thresholds=REVIEW_THRESHOLDS, history=history, confirmed=confirmed,
         last_confirmation=history[0] if history else None,
         form=form or {}, field_errors=field_errors or {}, routing=routing,
+        comments=comments, activity=activity, assignees=assignees, action_labels=ACTION_LABELS,
+        comment_max_length=COMMENT_MAX_LENGTH, comment_form=comment_form or {},
     )
     return templates.TemplateResponse(
         request, "report_detail.html", context, status_code=status_code
@@ -190,10 +212,11 @@ def change_status(
         report = get_bug_report(conn, report_id)
         if report is None:
             return _render_detail(request, session, None, status_code=404)
-        if status not in STATUSES:
-            error = "Neleistina būsena. Pasirinkite: Nauja, Taisoma arba Išspręsta."
-            return _render_detail(request, session, report, error=error, status_code=400, conn=conn)
-        changed = update_status(conn, report_id, status)
+        try:  # 6C: pakeitimas ir istorijos įrašas – vienoje transakcijoje
+            changed = workflow_change_status(conn, report_id, session.user_id, status, developer=False)
+        except WorkflowError as error:
+            return _render_detail(request, session, report, error=error.message,
+                                  status_code=error.status_code, conn=conn)
 
     message = "status_updated" if changed else "status_unchanged"
     # Post/Redirect/Get: atnaujinus puslapį būsena nekeičiama dar kartą.
@@ -247,6 +270,61 @@ def confirm_report_classification(
                 request, session, report, status_code=400, conn=conn, form=values,
                 field_errors=errors, error="Klasifikacija neišsaugota: pataisykite pažymėtus laukus.",
             )
-        changed = confirm_classification(conn, report_id, values, session.username)
+        changed = confirm_classification(conn, report_id, values, session.username, actor_id=session.user_id)
     message = "confirmed" if changed else "confirm_unchanged"
     return RedirectResponse(f"/dashboard/reports/{report_id}?message={message}", status_code=303)
+
+
+# --- 6C: individualus priskyrimas ir komentarai (administratorius) ----------------------
+
+
+@router.post("/dashboard/reports/{report_id}/assignment", response_model=None)
+def assign_report(
+    request: Request,
+    report_id: int,
+    assignee_id: str = Form(""),
+    csrf_token: str = Form(""),
+    session: Session = Depends(require_admin),
+    database_path: Path = Depends(get_database_path),
+) -> HTMLResponse | RedirectResponse:
+    """Priskiria, pakeičia arba (tuščia reikšmė) panaikina atsakingą programuotoją."""
+    check_csrf(session, csrf_token)
+    with get_connection(database_path) as conn:
+        init_db(conn)
+        report = get_bug_report(conn, report_id)
+        if report is None:
+            return _render_detail(request, session, None, status_code=404)
+        try:
+            target = int(assignee_id) if assignee_id.strip() else None
+            changed = admin_assign(conn, report_id, session.user_id, target)
+        except ValueError:
+            return _render_detail(request, session, report, error="Neteisingas programuotojas.",
+                                  status_code=400, conn=conn)
+        except WorkflowError as error:
+            return _render_detail(request, session, report, error=error.message,
+                                  status_code=error.status_code, conn=conn)
+    message = "assignment_updated" if changed else "assignment_unchanged"
+    return RedirectResponse(f"/dashboard/reports/{report_id}?message={message}", status_code=303)
+
+
+@router.post("/dashboard/reports/{report_id}/comments", response_model=None)
+def admin_add_comment(
+    request: Request,
+    report_id: int,
+    body: str = Form(""),
+    csrf_token: str = Form(""),
+    session: Session = Depends(require_admin),
+    database_path: Path = Depends(get_database_path),
+) -> HTMLResponse | RedirectResponse:
+    check_csrf(session, csrf_token)
+    with get_connection(database_path) as conn:
+        init_db(conn)
+        report = get_bug_report(conn, report_id)
+        if report is None:
+            return _render_detail(request, session, None, status_code=404)
+        try:
+            add_comment(conn, report_id, session.user_id, body, developer=False)
+        except WorkflowError as error:
+            return _render_detail(request, session, report, error=error.message, status_code=error.status_code,
+                                  conn=conn, comment_form={"body": body})
+    return RedirectResponse(f"/dashboard/reports/{report_id}?message=comment_added", status_code=303)

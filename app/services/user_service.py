@@ -12,6 +12,7 @@ from datetime import datetime, timezone
 from enum import Enum
 
 from app import config
+from app.services.workflow_service import release_invalid_assignments
 from app.auth import (
     MIN_PASSWORD_LENGTH,
     AuthSettings,
@@ -241,7 +242,7 @@ def count_active_admins(conn: sqlite3.Connection) -> int:
     return conn.execute("SELECT COUNT(*) FROM users WHERE role = 'admin' AND is_active = 1").fetchone()[0]
 
 
-def change_role(conn: sqlite3.Connection, user_id: int, role: str) -> User | None:
+def change_role(conn: sqlite3.Connection, user_id: int, role: str, actor_id: int | None = None) -> User | None:
     """Pakeičia rolę. Palikus `developer` rolę, jo specializacijos pašalinamos toje pačioje transakcijoje.
 
     None – naudotojas nerastas; LastAdminError – tai paskutinis aktyvus administratorius.
@@ -262,10 +263,14 @@ def change_role(conn: sqlite3.Connection, user_id: int, role: str) -> User | Non
             raise LastAdminError()
         if role != "developer":
             conn.execute("DELETE FROM developer_categories WHERE user_id = ?", (user_id,))
+        # 6C: nebegaliojantys individualūs priskyrimai panaikinami toje pačioje transakcijoje.
+        release_invalid_assignments(conn, actor_id, "Pakeista atsakingo naudotojo rolė.")
     return get_user(conn, user_id)
 
 
-def change_active(conn: sqlite3.Connection, user_id: int, active: bool) -> User | None:
+def change_active(
+    conn: sqlite3.Connection, user_id: int, active: bool, actor_id: int | None = None
+) -> User | None:
     """Aktyvuoja / išjungia paskyrą (specializacijos išlieka, bet neaktyvus naudotojas jų nemato)."""
     user = get_user(conn, user_id)
     if user is None:
@@ -280,6 +285,8 @@ def change_active(conn: sqlite3.Connection, user_id: int, active: bool) -> User 
         )
         if cursor.rowcount == 0:
             raise LastAdminError()
+        if not active:
+            release_invalid_assignments(conn, actor_id, "Atsakingo naudotojo paskyra išjungta.")
     return get_user(conn, user_id)
 
 
@@ -298,7 +305,9 @@ def all_developer_categories(conn: sqlite3.Connection) -> dict[int, list[str]]:
     return result
 
 
-def set_developer_categories(conn: sqlite3.Connection, user_id: int, labels: list[str]) -> list[str]:
+def set_developer_categories(
+    conn: sqlite3.Connection, user_id: int, labels: list[str], actor_id: int | None = None
+) -> list[str]:
     """Pakeičia visą programuotojo specializacijų sąrašą (tuščias sąrašas – visas pašalina)."""
     clean = sorted({label.strip() for label in labels})
     invalid = [label for label in clean if label not in ASSIGNABLE_CATEGORIES]
@@ -314,6 +323,7 @@ def set_developer_categories(conn: sqlite3.Connection, user_id: int, labels: lis
             "INSERT INTO developer_categories (user_id, category_label, created_at) VALUES (?, ?, ?)",
             [(user_id, label, now) for label in clean],
         )
+        release_invalid_assignments(conn, actor_id, "Pakeistos atsakingo programuotojo specializacijos.")
     return clean
 
 

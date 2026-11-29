@@ -351,6 +351,13 @@ def test_developer_can_change_status_of_own_category_report(site: RoutingSite) -
     report_id = site.report("UI klaida", predicted="ui")
     developer = site.developer("jonas", ["ui"])
     token = csrf_token(developer, f"/developer/reports/{report_id}")
+    # 6C: nepriskirtos klaidos būsenai keisti pirmiausia reikia ją prisiimti.
+    before_claim = developer.post(f"/developer/reports/{report_id}/status",
+                                  data={"status": "resolved", "csrf_token": token})
+    assert before_claim.status_code == 409 and "prisiimkite" in before_claim.text
+    assert site.query("SELECT status FROM bug_reports")[0][0] == "new"
+    assert developer.post(f"/developer/reports/{report_id}/claim", data={"csrf_token": token},
+                          follow_redirects=False).status_code == 303
 
     response = developer.post(f"/developer/reports/{report_id}/status",
                               data={"status": "resolved", "csrf_token": token}, follow_redirects=False)
@@ -436,7 +443,7 @@ def test_human_confirmed_category_wins_over_prediction(site: RoutingSite) -> Non
     [
         {},  # neklasifikuota
         {"predicted": "other"},
-        {"predicted": "ui", "needs_review": True},  # žemas įvertis arba nepatikimas vertimas
+        {"predicted": "other", "needs_review": True},
         {"prediction_status": "model_unavailable"},
         {"prediction_status": "error"},
         {"predicted": "ui", "confirmed": "other"},  # žmogus patvirtino „Kita“
@@ -455,14 +462,19 @@ def test_unreliable_other_and_unset_categories_go_to_admin_review(site: RoutingS
 
 
 def test_newest_ok_prediction_decides_routing(site: RoutingSite) -> None:
+    # 6C: naujausia sėkminga prognozė lemia eilę net su žemu įverčiu (tik įspėjimas).
     report_id = site.report("Klaida", predicted="ui")
     conn = site.db()
-    save_predictions(conn, report_id, [FieldPrediction("category_label", "ok", "ui", 0.2, True, "v2")])
+    save_predictions(conn, report_id, [FieldPrediction("category_label", "ok", "backend_api", 0.2, True, "v2")])
     conn.close()
-    developer = site.developer("jonas", ["ui"])
+    ui_developer = site.developer("jonas", ["ui"])
+    api_developer = site.developer("petras", ["backend_api"])
 
-    assert site.routing(report_id)["routing_state"] == "review"
-    assert report_id not in _ids(developer.get("/developer/dashboard").text)
+    routing = site.routing(report_id)
+    assert (routing["routing_state"], routing["routed_category"], routing["category_unreliable"]) == (
+        "queue", "backend_api", 1)
+    assert report_id not in _ids(ui_developer.get("/developer/dashboard").text)
+    assert report_id in _ids(api_developer.get("/developer/dashboard").text)
 
 
 def test_admin_confirmation_moves_report_between_queues_immediately(site: RoutingSite) -> None:
@@ -471,7 +483,8 @@ def test_admin_confirmation_moves_report_between_queues_immediately(site: Routin
     db_developer = site.developer("db_dev", ["database_data"])
     admin = site.admin()
     token = csrf_token(admin, f"/dashboard/reports/{report_id}")
-    assert report_id not in _ids(ui_developer.get("/developer/dashboard").text)
+    # 6C: nepatikima prognozė paskirstymo nebeblokuoja.
+    assert report_id in _ids(ui_developer.get("/developer/dashboard").text)
 
     def confirm(category: str) -> None:
         response = admin.post(f"/dashboard/reports/{report_id}/classification", data={

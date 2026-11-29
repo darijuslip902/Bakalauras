@@ -91,23 +91,36 @@ class ReportFilters:
     priority_label: str = ""
     complexity_label: str = ""
     routing: str = ""  # 6B: queue | no_developer | review
+    assignment: str = ""  # 6C: unassigned | mine (mine – tik su developer_id)
+
+
+ASSIGNMENT_FILTERS = {"unassigned": "Nepriskirtos", "mine": "Mano prisiimtos"}
+
+
+def _latest_prediction_sql(column: str, expression: str, only_ok: bool = True) -> str:
+    """Naujausios prognozės (laukas fiksuotas, ne iš naudotojo) reikšmė `expression`."""
+    status = " AND p.status = 'ok'" if only_ok else ""
+    return (f"(SELECT {expression} FROM prediction_runs p WHERE p.bug_report_id = b.id "
+            f"AND p.field = '{column}'{status} ORDER BY p.id DESC LIMIT 1)")
 
 
 def _auto_label_sql(column: str) -> str:
-    """Naujausia sėkminga automatinė prognozė (stulpelio pavadinimas fiksuotas, ne iš naudotojo)."""
-    return (f"(SELECT p.predicted_label FROM prediction_runs p WHERE p.bug_report_id = b.id "
-            f"AND p.field = '{column}' AND p.status = 'ok' ORDER BY p.id DESC LIMIT 1)")
+    """Naujausia sėkminga automatinė prognozė."""
+    return _latest_prediction_sql(column, "p.predicted_label")
 
 
-# --- 6B: paskirstymas pagal kategorijas (kategorijų eilės) ---------------------------
+# --- Paskirstymas pagal kategorijas (6B, pakeista 6C) ---------------------------------
 #
+# VIENINTELĖ paskirstymo taisyklė; ją naudoja administratoriaus ir programuotojo sąrašai,
+# detalės, skaičiai ir visos POST operacijos (prisiėmimas, priskyrimas, būsena, kategorija).
 # Kategorija, pagal kurią klaida patenka į programuotojų eilę (`routed_category`):
-#   1) žmogaus patvirtinta kategorija (bug_reports.category_label) turi pirmenybę;
-#   2) kitaip – naujausia sėkminga (`ok`) automatinė prognozė, jei ji nepažymėta peržiūrai
-#      (`needs_review` = įvertis žemiau REVIEW_THRESHOLDS arba nepatikimas lietuviško teksto vertimas);
-#   3) `other`, nenustatyta ar peržiūrai pažymėta kategorija -> NULL: klaida lieka administratoriui.
-# Kiekvienos užklausos metu skaičiuojama iš esamų duomenų, todėl pakeitus kategoriją, prognozę ar
-# specializacijas matomumas persiskaičiuoja iš karto; pranešimai nekopijuojami.
+#   1) žmogaus nustatyta kategorija (bug_reports.category_label) visada turi pirmenybę;
+#   2) kitaip – naujausias (aktualus) kategorijos prognozės paleidimas, jei jis sėkmingas (`ok`).
+#      6C: `needs_review` (įvertis < 0,40 arba nepatikimas vertimas) paskirstymo NEBLOKUOJA –
+#      tai tik įspėjimas `category_unreliable`;
+#   3) `other`, nėra kategorijos arba naujausias prognozės paleidimas nepavyko -> NULL:
+#      klaida lieka administratoriaus peržiūrai.
+# Skaičiuojama kiekvienos užklausos metu, todėl pakeitimai galioja iš karto; nekopijuojama.
 ROUTING_STATES = {
     "queue": "Programuotojų eilėje",
     "no_developer": "Nėra programuotojo",
@@ -115,9 +128,16 @@ ROUTING_STATES = {
 }
 _ROUTED_CATEGORY_SQL = (
     "CASE WHEN b.category_label IS NOT NULL THEN NULLIF(b.category_label, 'other') ELSE "
-    "(SELECT CASE WHEN p.needs_review = 0 THEN NULLIF(p.predicted_label, 'other') END "
-    "FROM prediction_runs p WHERE p.bug_report_id = b.id AND p.field = 'category_label' "
-    "AND p.status = 'ok' ORDER BY p.id DESC LIMIT 1) END"
+    + _latest_prediction_sql(
+        "category_label", "CASE WHEN p.status = 'ok' THEN NULLIF(p.predicted_label, 'other') END", only_ok=False
+    )
+    + " END"
+)
+# Įspėjimas: kategoriją nustatė modelis (ne žmogus), o naujausia prognozė pažymėta peržiūrai.
+_CATEGORY_UNRELIABLE_SQL = (
+    "CASE WHEN b.category_label IS NULL THEN COALESCE("
+    + _latest_prediction_sql("category_label", "CASE WHEN p.status = 'ok' THEN p.needs_review END", only_ok=False)
+    + ", 0) ELSE 0 END"
 )
 # Eilę turi tik aktyvūs naudotojai su `developer` role (rolė / aktyvumas tikrinami kiekvieną kartą).
 _ACTIVE_DEVELOPERS_SQL = (
@@ -130,15 +150,24 @@ _ROUTING_STATE_SQL = (
 )
 
 
-def _routed_reports_sql() -> str:
-    """CTE `s`: visi pranešimai su automatinėmis žymomis, paskirstymo kategorija ir būsena."""
-    auto_columns = ", ".join(f"{_auto_label_sql(c)} AS auto_{c}" for c in _LABEL_COLUMNS)
+def routed_reports_sql() -> str:
+    """CTE `s`: visi pranešimai su automatinėmis žymomis, jų patikimumu, paskirstymo kategorija,
+    būsena ir atsakingo programuotojo vardu."""
+    auto_columns = ", ".join(
+        f"{_auto_label_sql(c)} AS auto_{c}, COALESCE({_latest_prediction_sql(c, 'p.needs_review')}, 0)"
+        f" AS auto_{c}_review"
+        for c in _LABEL_COLUMNS
+    )
     return (
-        f"WITH r AS (SELECT b.*, {auto_columns}, {_ROUTED_CATEGORY_SQL} AS routed_category "
+        f"WITH r AS (SELECT b.*, {auto_columns}, {_ROUTED_CATEGORY_SQL} AS routed_category, "
+        f"{_CATEGORY_UNRELIABLE_SQL} AS category_unreliable, "
+        "(SELECT u.username FROM users u WHERE u.id = b.assigned_user_id) AS assignee_username "
         "FROM bug_reports b), "
         f"s AS (SELECT r.*, {_ROUTING_STATE_SQL} AS routing_state, ({_ACTIVE_DEVELOPERS_SQL}) AS developer_count "
         "FROM r) "
     )
+
+
 
 
 _DEVELOPER_SCOPE_SQL = "routed_category IN (SELECT category_label FROM developer_categories WHERE user_id = ?)"
@@ -180,8 +209,13 @@ def list_bug_reports(
     if filters.routing:
         conditions.append("routing_state = ?")
         params.append(filters.routing)
+    if filters.assignment == "unassigned":
+        conditions.append("assigned_user_id IS NULL")
+    elif filters.assignment == "mine" and developer_id is not None:
+        conditions.append("assigned_user_id = ?")
+        params.append(developer_id)
 
-    sql = _routed_reports_sql() + "SELECT * FROM s"
+    sql = routed_reports_sql() + "SELECT * FROM s"
     if conditions:
         sql += " WHERE " + " AND ".join(conditions)
     sql += " ORDER BY created_at DESC, id DESC"
@@ -191,7 +225,7 @@ def list_bug_reports(
 def routing_summary(conn: sqlite3.Connection) -> dict[str, int]:
     """Kiek pranešimų kiekvienoje paskirstymo būsenoje (administratoriaus indikatoriams)."""
     counts = dict.fromkeys(ROUTING_STATES, 0)
-    for row in conn.execute(_routed_reports_sql() + "SELECT routing_state, COUNT(*) AS n FROM s GROUP BY routing_state"):
+    for row in conn.execute(routed_reports_sql() + "SELECT routing_state, COUNT(*) AS n FROM s GROUP BY routing_state"):
         counts[row["routing_state"]] = row["n"]
     return counts
 
@@ -201,7 +235,7 @@ def get_routed_report(
 ) -> sqlite3.Row | None:
     """Pranešimas su paskirstymo informacija. Su `developer_id` – tik jei jis to programuotojo eilėje
     (kitaip None, todėl svetimos kategorijos klaida programuotojui atrodo kaip neegzistuojanti)."""
-    sql = _routed_reports_sql() + "SELECT * FROM s WHERE id = ?"
+    sql = routed_reports_sql() + "SELECT * FROM s WHERE id = ?"
     params: list[object] = [report_id]
     if developer_id is not None:
         sql += f" AND {_DEVELOPER_SCOPE_SQL}"

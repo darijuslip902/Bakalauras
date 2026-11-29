@@ -10,6 +10,7 @@ from datetime import datetime, timezone
 
 from app import config
 from app.services.prediction_service import FIELDS, latest_predictions
+from app.services.workflow_service import log_activity, release_invalid_assignments
 
 ALLOWED = {
     "category_label": config.CATEGORY_LABELS,
@@ -37,7 +38,8 @@ def validate_classification(values: dict[str, str]) -> dict[str, str]:
 
 
 def confirm_classification(
-    conn: sqlite3.Connection, report_id: int, values: dict[str, str], username: str
+    conn: sqlite3.Connection, report_id: int, values: dict[str, str], username: str,
+    actor_id: int | None = None,
 ) -> bool:
     """Išsaugo patvirtintas žymas. False – reikšmės nepasikeitė (istorijos įrašas nekuriamas).
 
@@ -78,6 +80,13 @@ def confirm_classification(
              row["priority_label"], predicted_value("category_label"),
              predicted_value("complexity_label"), predicted_value("priority_label")),
         )
+        # 6C: faktinis kategorijos pokytis (palyginus su anksčiau galiojusia – žmogaus arba modelio)
+        # registruojamas veiksmų istorijoje; nebetinkamas individualus priskyrimas panaikinamas.
+        effective = row["category_label"] or predicted_value("category_label")
+        if clean["category_label"] != effective:
+            log_activity(conn, report_id, actor_id, "category_changed", effective, clean["category_label"],
+                         "Administratorius patvirtino / pataisė klasifikaciją.")
+        release_invalid_assignments(conn, actor_id, "Administratorius pakeitė klaidos kategoriją.")
     return True
 
 

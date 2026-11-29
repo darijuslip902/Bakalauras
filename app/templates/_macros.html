@@ -25,6 +25,8 @@
 {% macro routing_badge(report, labels, category_labels) -%}
 <span class="badge routing-{{ report.routing_state }}">{{ labels[report.routing_state] }}</span>
 {%- if report.routed_category %} <span class="muted small nowrap">{{ category_labels.get(report.routed_category, report.routed_category) }}</span>{% endif %}
+{%- if report.category_unreliable %} <span class="badge state-pending" title="Kategorijos prognozė nepatikima">Nepatikima</span>{% endif %}
+{%- if report.assignee_username %}<br><span class="small nowrap">Atsakingas: {{ report.assignee_username }}</span>{% endif %}
 {%- endmacro %}
 
 {% macro annotation_badge(status, labels) -%}
