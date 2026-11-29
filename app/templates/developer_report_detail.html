@@ -1,5 +1,6 @@
 {% extends "internal_base.html" %}
 {% import "_macros.html" as ui %}
+{% import "_workflow.html" as wf %}
 {% block title %}{% if report %}Klaida #{{ report.id }}{% else %}Pranešimas nerastas{% endif %}{% endblock %}
 {% block content %}
 <p><a href="/developer/dashboard">&larr; Atgal į mano kategorijų klaidas</a></p>
@@ -8,6 +9,8 @@
 <h1>Pranešimas nerastas</h1>
 <p class="error" role="alert">Tokio pranešimo jūsų kategorijose nėra.</p>
 {% else %}
+{% set mine = report.assigned_user_id == session.user_id %}
+{% set free = report.assigned_user_id is none %}
 <h1><span class="muted">#{{ report.id }}</span> {{ report.title }}</h1>
 
 {% if message %}<p class="success" role="status">{{ message }}</p>{% endif %}
@@ -21,14 +24,42 @@
   </section>
 
   <section class="card" aria-labelledby="classification-heading">
-    <h2 id="classification-heading">Klasifikacija</h2>
+    <div class="card-head"><h2 id="classification-heading">Klasifikacija</h2>{{ wf.unreliable_badge(report) }}</div>
     <dl class="meta">
-      <dt>Kategorija</dt><dd>{{ ui.shown_label(report.category_label, report.auto_category_label, category_labels) }}</dd>
-      <dt>Prioritetas</dt><dd>{{ ui.shown_label(report.priority_label, report.auto_priority_label, priority_labels) }}</dd>
-      <dt>Sudėtingumas</dt><dd>{{ ui.shown_label(report.complexity_label, report.auto_complexity_label, complexity_labels) }}</dd>
+      <dt>Kategorija</dt><dd>{{ ui.shown_label(report.category_label, report.auto_category_label, category_labels) }}{% if report.category_label %} <span class="muted small">(nustatyta žmogaus)</span>{% endif %}</dd>
+      <dt>Prioritetas</dt><dd>{{ ui.shown_label(report.priority_label, report.auto_priority_label, priority_labels) }}{{ wf.field_warning(report, "priority_label") }}</dd>
+      <dt>Sudėtingumas</dt><dd>{{ ui.shown_label(report.complexity_label, report.auto_complexity_label, complexity_labels) }}{{ wf.field_warning(report, "complexity_label") }}</dd>
     </dl>
-    <p class="muted small">{% if report.category_label %}Klasifikaciją patvirtino administratorius.{% else %}Pilkesniu kursyvu – automatinė prognozė, dar nepatvirtinta. Pastebėję netikslumą, praneškite administratoriui: klasifikaciją tvirtina ir taiso jis.{% endif %}</p>
+    {% if report.category_unreliable %}<p class="notice warning" role="status">Kategoriją nustatė modelis su žemu įverčiu arba nepatikimai apdorojęs lietuvišką tekstą. Jei ji neteisinga, pakeiskite ją žemiau.</p>{% endif %}
+    <p class="muted small">Pilkesniu kursyvu – automatinė prognozė. Prioritetą ir sudėtingumą tvirtina administratorius.</p>
+
+    {% if free or mine %}
+    <form method="post" action="/developer/reports/{{ report.id }}/category">
+      <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
+      <h3>Keisti kategoriją</h3>
+      <div class="form-grid">
+        <div class="form-field">
+          <label for="new-category">Nauja kategorija</label>
+          <select id="new-category" name="category_label" required>
+            {% set current = form.get("category_label") or report.category_label or report.auto_category_label %}
+            {% for value, name in category_labels.items() %}
+            <option value="{{ value }}"{% if current == value %} selected{% endif %}>{{ name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-field">
+          <label for="reason">Pakeitimo priežastis</label>
+          <input id="reason" name="reason" maxlength="{{ reason_max_length }}" required value="{{ form.get('reason', '') }}" placeholder="Pvz. klaida susijusi su duomenų baze">
+        </div>
+      </div>
+      <p class="muted small">Pakeitus kategoriją, klaida perkeliama į naujos kategorijos eilę, o individualus priskyrimas panaikinamas. „Kita“ – perduodama administratoriui.</p>
+      <button type="submit" class="secondary">Pakeisti kategoriją</button>
+    </form>
+    {% endif %}
   </section>
+
+  {{ wf.comments_section(comments, "/developer/reports/" ~ report.id ~ "/comments", session, comment_max_length, form) }}
+  {{ wf.history_section(history, action_labels, status_labels, category_labels) }}
   </div>
 
   <aside class="card" aria-labelledby="info-heading">
@@ -36,11 +67,19 @@
     <dl class="meta">
       <dt>Klaidos numeris</dt><dd>#{{ report.id }}</dd>
       <dt>Būsena</dt><dd>{{ ui.status_badge(report.status, status_labels) }}</dd>
+      <dt>Atsakingas</dt><dd>{% if mine %}<strong>Jūs</strong>{% elif report.assignee_username %}{{ report.assignee_username }}{% else %}<span class="muted">Nepriskirta</span>{% endif %}</dd>
       <dt>Pateikta</dt><dd>{{ report.created_at|datetime }}</dd>
       <dt>Atnaujinta</dt><dd>{{ report.updated_at|datetime }}</dd>
       <dt>Išspręsta</dt><dd>{% if report.resolved_at %}{{ report.resolved_at|datetime }}{% else %}<span class="muted">Neišspręsta</span>{% endif %}</dd>
     </dl>
 
+    {% if free %}
+    <form method="post" action="/developer/reports/{{ report.id }}/claim">
+      <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
+      <button type="submit">Prisiimti klaidą</button>
+    </form>
+    <p class="muted small">Būseną galima keisti tik prisiėmus klaidą.</p>
+    {% elif mine %}
     <form class="status-form" method="post" action="/developer/reports/{{ report.id }}/status">
       <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
       <label for="new-status">Keisti būseną</label>
@@ -51,6 +90,13 @@
       </select>
       <button type="submit">Išsaugoti būseną</button>
     </form>
+    <form class="inline-form" method="post" action="/developer/reports/{{ report.id }}/unclaim">
+      <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
+      <button type="submit" class="secondary">Atsisakyti klaidos</button>
+    </form>
+    {% else %}
+    <p class="muted small">Klaida priskirta kitam programuotojui: jos būsenos ar kategorijos keisti negalite, bet galite komentuoti.</p>
+    {% endif %}
   </aside>
 </div>
 {% endif %}

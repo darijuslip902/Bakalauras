@@ -1,15 +1,25 @@
 {% extends "internal_base.html" %}
 {% import "_macros.html" as ui %}
+{% import "_workflow.html" as wf %}
 {% block title %}Programuotojo darbo aplinka{% endblock %}
 {% block content %}
 <h1>Mano kategorijų klaidos</h1>
+{% if message %}<p class="success" role="status">{{ message }}</p>{% endif %}
 
 {% if not my_categories %}
 <p class="notice warning" role="status">Jums dar nepriskirta nė viena kategorija (specializacija), todėl klaidų sąrašas tuščias. Kreipkitės į administratorių, kad jis priskirtų kategorijas puslapyje „Naudotojai“.</p>
 {% else %}
-<p class="muted">Rodomos klaidos, kurių kategorija priklauso jūsų specializacijoms: <strong>{{ my_category_labels.values()|join(", ") }}</strong>. Kategoriją nustato administratoriaus patvirtinimas arba patikima automatinė prognozė (rodoma pilkesniu kursyvu). Nepatikimai klasifikuotos klaidos pirmiausia peržiūrimos administratoriaus.</p>
+<p class="muted">Rodomos klaidos, kurių kategorija priklauso jūsų specializacijoms: <strong>{{ my_category_labels.values()|join(", ") }}</strong>. Kategoriją nustato žmogus arba automatinė prognozė (rodoma pilkesniu kursyvu); nepatikima prognozė pažymėta įspėjimu. Prisiimkite klaidą, kad galėtumėte keisti jos būseną.</p>
+
+<nav class="routing-summary" aria-label="Priskyrimo filtras">
+  <a href="/developer/dashboard"><span class="badge{% if not filters.assignment %} routing-queue{% endif %}">Visos mano kategorijų</span></a>
+  {% for value, name in assignment_filters.items() %}
+  <a href="/developer/dashboard?assignment={{ value }}"><span class="badge{% if filters.assignment == value %} routing-queue{% endif %}">{{ name }}</span></a>
+  {% endfor %}
+</nav>
 
 <form class="filters" method="get" action="/developer/dashboard" role="search">
+  {% if filters.assignment %}<input type="hidden" name="assignment" value="{{ filters.assignment }}">{% endif %}
   <div class="filter-field search">
     <label for="q">Paieška</label>
     <input id="q" name="q" type="search" value="{{ filters.search }}" placeholder="Pavadinimas arba aprašymas">
@@ -60,7 +70,7 @@
     <thead>
       <tr>
         <th scope="col">ID</th><th scope="col">Pavadinimas</th><th scope="col">Kategorija</th>
-        <th scope="col">Prioritetas</th><th scope="col">Sudėtingumas</th><th scope="col">Būsena</th><th scope="col">Pateikta</th>
+        <th scope="col">Prioritetas</th><th scope="col">Sudėtingumas</th><th scope="col">Būsena</th><th scope="col">Atsakingas</th><th scope="col">Pateikta</th>
       </tr>
     </thead>
     <tbody>
@@ -68,10 +78,11 @@
       <tr>
         <td data-label="ID">#{{ report.id }}</td>
         <td data-label="Pavadinimas"><a href="/developer/reports/{{ report.id }}">{{ report.title }}</a></td>
-        <td data-label="Kategorija">{{ ui.shown_label(report.category_label, report.auto_category_label, category_labels) }}</td>
-        <td data-label="Prioritetas">{{ ui.shown_label(report.priority_label, report.auto_priority_label, priority_labels) }}</td>
-        <td data-label="Sudėtingumas">{{ ui.shown_label(report.complexity_label, report.auto_complexity_label, complexity_labels) }}</td>
+        <td data-label="Kategorija">{{ ui.shown_label(report.category_label, report.auto_category_label, category_labels) }} {{ wf.unreliable_badge(report) }}</td>
+        <td data-label="Prioritetas">{{ ui.shown_label(report.priority_label, report.auto_priority_label, priority_labels) }}{{ wf.field_warning(report, "priority_label") }}</td>
+        <td data-label="Sudėtingumas">{{ ui.shown_label(report.complexity_label, report.auto_complexity_label, complexity_labels) }}{{ wf.field_warning(report, "complexity_label") }}</td>
         <td data-label="Būsena">{{ ui.status_badge(report.status, status_labels) }}</td>
+        <td data-label="Atsakingas">{% if report.assigned_user_id == session.user_id %}<strong>Jūs</strong>{% elif report.assignee_username %}{{ report.assignee_username }}{% else %}<span class="muted">Nepriskirta</span>{% endif %}</td>
         <td data-label="Pateikta" class="nowrap">{{ report.created_at|datetime }}</td>
       </tr>
       {% endfor %}

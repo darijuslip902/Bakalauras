@@ -1,8 +1,8 @@
 # Sistemos architektūra
 
-## Dabartinė realizacija (6A sujungta, 6B šakoje) ir 6 etapo planas (2026-11-28)
+## Dabartinė realizacija (6A–6B sujungtos, 6C šakoje) ir 6 etapo planas (2026-11-29)
 
-0–5D etapai baigti, PR #11 sujungtas į main. Modelių versija `20261113-125330`. 6 etapo reikalavimai aptarti su darbo vadovu ir pasirinkta vienos organizacijos kryptis. 6A sujungtas į main (PR #14). **6B įgyvendintas šakoje `claude/phase-6b-developer-routing`** (žr. 13 skyrių „6B – įgyvendinta“); 6C–6E dar neįgyvendinti. Statistikos puslapis nėra privalomas. P0 paliekamas, nors jo atpažinimas silpnas.
+0–5D etapai baigti, PR #11 sujungtas į main. Modelių versija `20261113-125330`. 6 etapo reikalavimai aptarti su darbo vadovu ir pasirinkta vienos organizacijos kryptis. 6A ir 6B sujungti į main (PR #14, #15). **6C įgyvendintas šakoje `claude/phase-6c-assignment-workflow`** (žr. 13 skyrių „6C – įgyvendinta“); 6D–6E dar neįgyvendinti. Statistikos puslapis nėra privalomas. P0 paliekamas, nors jo atpažinimas silpnas.
 
 - 40 024 importuoti GitHub įrašai; 23 884 sėkmingos DI anotacijos (19 412 tinkamų, 4 472 netinkamų).
 - 18 267 mokymo ir validacijos pavyzdžiai; 1 120 atrinktų testo įrašų, iš jų 901 tinkamas (visi 901 su DI etalonu); 30 pilotinių įrašų.
@@ -123,6 +123,13 @@ Duomenų bazėje atskirti du susiję, bet skirtingos paskirties srautai: (1) sis
 | `role` | `tester`, `developer` arba `admin` (CHECK) |
 | `is_active` | 0 – paskyra išjungta, visos sesijos iš karto negalioja |
 | `created_at`, `updated_at` | UTC laikai |
+
+### 6C papildymai
+
+- `bug_reports.assigned_user_id` – nullable `users.id`; seni įrašai NULL (nepriskirti). Indeksas `idx_bug_reports_assigned`.
+- `bug_comments (id, bug_report_id, user_id, body, created_at)` – vidiniai komentarai, `CHECK length(body) 1–2000`; nekeičiami ir netrinami.
+- `bug_activity_log (id, bug_report_id, actor_user_id, action, old_value, new_value, note, created_at)` – veiksmų istorija; `action` ∈ claimed, unclaimed, assigned, reassigned, unassigned, assignment_cleared, status_changed, category_changed; `actor_user_id` NULL – sistema / CLI.
+- `classification_confirmations` semantika nepakeista: įrašas tik pilnam administratoriaus patvirtinimui. Programuotojo dalinis kategorijos pakeitimas įrašomas tik į `bug_reports.category_label` ir `bug_activity_log` (ankstesnė / nauja kategorija, autorius, laikas, priežastis) – netikrų prioriteto / sudėtingumo patvirtinimų nekuriama.
 
 ### `developer_categories` (6B)
 
@@ -334,7 +341,16 @@ Nauja registracija sukuria **tik `tester` rolę**; `developer` ar `admin` teisė
 - Kategorijos pasirinkimo prioritetas: žmogaus patvirtinta `bug_reports.category_label`; kitu atveju naujausia galiojanti automatinė `prediction_runs` kategorijos prognozė, bet tik kaip pasiūlymas. Žemo pasitikėjimo / vertimo įspėjimo / `model_unavailable` atveju išsaugoti administratoriaus peržiūros kelią. Pakeitus patvirtintą kategoriją, matomumas perskaičiuojamas pagal *dabartinę* kategoriją ir teises, ne pagal seną cache.
 - Filtravimas privalomas **SQL / paslaugos / serverio** lygiu visiems list/detail/POST veiksmams, taip pat skaičiams ir paieškai. Nenaudoti vien UI filtro. Admin turi prieigą prie visų organizacijos įrašų; tester tik prie jam priklausančių. Taisyklę 6B metu tikrinti visais galiniais maršrutais, ne vien `/dashboard`.
 
-### 6C–6E (tik planas)
+### 6C – įgyvendinta (2026-11-29, šaka `claude/phase-6c-assignment-workflow`)
+
+- **Paskirstymo pakeitimas (vienintelė taisyklė `bug_report_service.routed_reports_sql`):** žmogaus kategorija → naujausias kategorijos prognozės paleidimas, jei `ok` (net su `needs_review`) → kitaip (`other`, nėra, nepavykęs paleidimas) administratoriaus peržiūra. `needs_review` dabar tik įspėjimas (`category_unreliable`); 0,40 / 0,60 slenksčiai nekeisti; prioriteto ir sudėtingumo `auto_*_review` skaičiuojami atskirai. Tą pačią CTE naudoja sąrašai, skaičiai, detalės ir visi POST.
+- **`app/services/workflow_service.py`:** `claim`, `unclaim`, `admin_assign`, `change_status`, `change_category`, `add_comment`, `release_invalid_assignments`. Kiekviena rašymo operacija vykdoma `BEGIN IMMEDIATE` transakcijoje: teisės (kategorija, priskyrimas) tikrinamos jau užrakinus DB, pakeitimas ir istorijos įrašas išsaugomi kartu, nepavykus – nieko neįrašoma. Prisiėmimas papildomai naudoja sąlyginį `UPDATE … WHERE assigned_user_id IS NULL`.
+- **Taisyklės:** prisiimti – tik nepriskirtą savo kategorijos klaidą; būseną keisti – tik savo prisiimtą (nepriskirtą – pirma prisiimti, svetimą – 403); kategoriją keisti – nepriskirtą arba savo klaidą, su priežastimi (5–500 simbolių); atsakingas visada imamas iš sesijos, ne iš formos. Administratorius gali priskirti tik aktyvų tos kategorijos programuotoją.
+- **Vientisumas:** `release_invalid_assignments` kviečiamas toje pačioje transakcijoje kaip `change_role`, `change_active(False)`, `set_developer_categories` (svetainė ir CLI), administratoriaus `confirm_classification` ir `save_predictions` (perklasifikavimas).
+- **Maršrutai:** `POST /developer/reports/{id}/claim|unclaim|status|category|comments`, `POST /dashboard/reports/{id}/assignment|comments`; visi su sesijos CSRF, programuotojo – svetimai klaidai 404.
+- **Neįgyvendinta (vėlesni etapai):** komentarų redagavimas / trynimas, priedai, pranešimai, darbo krūvio balansavimas, automatinis individualus priskyrimas, 6D dizainas.
+
+### 6D–6E (tik planas)
 
 6C: klaidos prisiėmimas / `assigned_user_id`, komentarai (`bug_comments`), audito istorija; senų klasifikacijos patvirtinimų niekada neperrašyti. 6D: vieningas responsyvus viešų ir vidinių puslapių dizainas, prieinami formų laukų pavadinimai ir kontrastas, be React/Node. 6E: pagal rolę pritaikyti dashboard skaičiai, saugūs filtrai, naudotojo paskyros nustatymai ir pranešimų indikatoriai; atskiro ML statistikos puslapio nereikalaujama. 7: galutiniai testai, saugumas, diegimo ir darbo dokumentacija.
 

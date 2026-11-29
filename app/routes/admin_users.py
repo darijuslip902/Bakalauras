@@ -95,7 +95,7 @@ def update_role(
         if user_id == session.user_id:
             return _render(request, session, conn, error=_SELF, status_code=400)
         try:
-            change_role(conn, user_id, role)
+            change_role(conn, user_id, role, actor_id=session.user_id)
         except LastAdminError:
             return _render(request, session, conn, error=_LAST_ADMIN, status_code=409)
     return _done("role")
@@ -120,7 +120,7 @@ def update_active(
         if user_id == session.user_id:
             return _render(request, session, conn, error=_SELF, status_code=400)
         try:
-            change_active(conn, user_id, active == "1")
+            change_active(conn, user_id, active == "1", actor_id=session.user_id)
         except LastAdminError:
             return _render(request, session, conn, error=_LAST_ADMIN, status_code=409)
     return _done("active")
@@ -144,7 +144,7 @@ def update_categories(
         if any(label not in ASSIGNABLE_CATEGORIES for label in categories):
             return _render(request, session, conn, error="Neleistina kategorija.", status_code=400)
         try:
-            set_developer_categories(conn, user_id, categories)
+            set_developer_categories(conn, user_id, categories, actor_id=session.user_id)
         except InvalidSpecialization:
             error = "Specializacijas galima priskirti tik naudotojui su programuotojo role."
             return _render(request, session, conn, error=error, status_code=400)

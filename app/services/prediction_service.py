@@ -19,6 +19,7 @@ from pathlib import Path
 
 from app import config
 from app.services.lt_translation import PreparedText, prepare_model_text
+from app.services.workflow_service import release_invalid_assignments
 
 logger = logging.getLogger(__name__)
 
@@ -147,6 +148,9 @@ def save_predictions(conn: sqlite3.Connection, report_id: int, predictions: list
               METHOD if p.status == "ok" else None, p.model_version, p.message, now,
               p.input_language, p.translation_method) for p in predictions],
         )
+        # 6C: jei nauja prognozė pakeitė paskirstymo kategoriją, nebetinkamas individualus
+        # priskyrimas panaikinamas toje pačioje transakcijoje (žmogaus žymos nekeičiamos).
+        release_invalid_assignments(conn, None, "Pakartotinė automatinė klasifikacija pakeitė kategoriją.")
 
 
 def classify_report(conn: sqlite3.Connection, predictor: Predictor, report_id: int) -> list[FieldPrediction]:

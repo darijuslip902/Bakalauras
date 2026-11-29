@@ -4,9 +4,9 @@ Internetinis prototipas: klientas arba testuotojas be paskyros pateikia klaidą,
 
 Technologijos: Python, FastAPI, Jinja2, HTML/CSS, SQLite, scikit-learn (TF-IDF + Logistic Regression), pytest. Claude API naudojamas tik atskirame mokymo duomenų žymėjimo CLI, ne svetainėje.
 
-## Dabartinė būklė (2026-11-28, 6B šakoje)
+## Dabartinė būklė (2026-11-29, 6C šakoje)
 
-0–5D etapai baigti, PR #11 sujungtas į main. Modelių versija `20261113-125330`. 6A (naudotojų paskyros, registracija, rolės) sujungtas į main (PR #14). **6B (specializacijos, naudotojų administravimas, paskirstymas pagal kategorijas) įgyvendintas šakoje `claude/phase-6b-developer-routing`**; 6C–6E dar neįgyvendinti. Statistikos puslapis neprivalomas. P0 paliekamas, nors jo atpažinimas silpnas.
+0–5D etapai baigti, PR #11 sujungtas į main. Modelių versija `20261113-125330`. 6A (paskyros, rolės) ir 6B (specializacijos, naudotojų administravimas, paskirstymas pagal kategorijas) sujungti į main (PR #14, #15). **6C (individualus prisiėmimas, programuotojo kategorijos keitimas, komentarai, veiksmų istorija) įgyvendintas šakoje `claude/phase-6c-assignment-workflow`**; 6D–6E dar neįgyvendinti. Statistikos puslapis neprivalomas. P0 paliekamas, nors jo atpažinimas silpnas.
 
 - 40 024 importuoti GitHub įrašai; 23 884 sėkmingos DI anotacijos (19 412 tinkamų, 4 472 netinkamų).
 - 18 267 mokymo ir validacijos pavyzdžiai; 1 120 atrinktų testo įrašų, iš jų 901 tinkamas (visi 901 su DI etalonu); 30 pilotinių įrašų.
@@ -17,8 +17,8 @@ Technologijos: Python, FastAPI, Jinja2, HTML/CSS, SQLite, scikit-learn (TF-IDF +
 ## 6 etapas
 
 - **6A (sujungta į main):** DB naudotojų paskyros, vieša testuotojo registracija, saugus prisijungimas, rolės (`tester`, `developer`, `admin`) ir savo pranešimų peržiūra. Žr. skyrių „Naudotojų paskyros ir rolės (6A)“.
-- **6B (įgyvendinta):** naudotojų valdymas `/admin/users`, programuotojų specializacijos (kategorijos), programuotojo darbo aplinka `/developer/dashboard` ir automatinis paskirstymas pagal kategoriją. Žr. skyrių „Programuotojai ir paskirstymas (6B)“.
-- **6C:** klaidos prisiėmimas, komentarai, įvykių istorija.
+- **6B (sujungta į main):** naudotojų valdymas `/admin/users`, programuotojų specializacijos (kategorijos), programuotojo darbo aplinka `/developer/dashboard` ir automatinis paskirstymas pagal kategoriją. Žr. skyrių „Programuotojai ir paskirstymas (6B)“.
+- **6C (įgyvendinta):** klaidos prisiėmimas, programuotojo kategorijos keitimas, vidiniai komentarai, veiksmų istorija. Žr. skyrių „Prisiėmimas, komentarai ir istorija (6C)“.
 - **6D:** galutinis vientisas mobiliesiems pritaikytas dizainas.
 - **6E:** asmeninės darbo apžvalgos ir filtrai. Multi-tenancy atidėtas; kol kas **vienai įmonei vienas diegimas**.
 
@@ -98,13 +98,21 @@ Programa `.env` failą nuskaito pati paleidimo metu; jei kintamasis jau nustatyt
 
 **Kaip klaida patenka į eilę (kategorijų eilės, be konkretaus darbuotojo priskyrimo):**
 
-1. Jei administratorius patvirtino kategoriją – naudojama ji (pirmenybė prieš modelį).
-2. Kitaip – naujausia sėkminga automatinė kategorijos prognozė, jei ji **nepažymėta peržiūrai** (`needs_review`: įvertis žemiau esamo slenksčio 0,40 arba nepatikimas lietuviško teksto vertimas). Slenksčiai nekeisti.
-3. „Kita“, nenustatyta, modelio nėra / klaida arba peržiūrai pažymėta prognozė → **administratoriaus peržiūra**.
+1. Žmogaus nustatyta kategorija (administratoriaus patvirtinta arba programuotojo pakeista) visada turi pirmenybę.
+2. Kitaip – **naujausias** kategorijos prognozės paleidimas, jei jis sėkmingas. **Nuo 6C žemas modelio įvertis (< 0,40) ar nepatikimas lietuviško teksto apdorojimas (`needs_review`) paskirstymo neblokuoja** – klaida patenka į eilę, bet pažymima įspėjimu „Nepatikima kategorija“ programuotojo ir administratoriaus aplinkoje. Prioriteto ir sudėtingumo prognozių patikimumas rodomas atskirai. Slenksčiai nekeisti.
+3. „Kita“, nenustatyta kategorija arba nepavykęs naujausias prognozės paleidimas (be žmogaus kategorijos) → **administratoriaus peržiūra**.
 
 Klaidą mato visi aktyvūs tos kategorijos programuotojai. Administratoriaus sąraše rodomi skaičiai ir filtras „Paskirstymas“: *Programuotojų eilėje*, *Nėra programuotojo* (kategorija be aktyvaus programuotojo), *Reikia administratoriaus peržiūros*. Patvirtinus ar pakeitus kategoriją, pakeitus specializacijas, rolę ar aktyvumą, matomumas pasikeičia iš karto (skaičiuojama kiekvienos užklausos metu, pranešimai nekopijuojami). Pakeitus programuotojo rolę į kitą, jo specializacijos pašalinamos.
 
 **Apsaugos:** visos teisės tikrinamos serveryje; svetimos kategorijos klaidos URL ar būsenos POST programuotojui grąžina 404; visos keičiančios formos turi CSRF žetoną; paskutinio aktyvaus administratoriaus rolės pakeisti ar paskyros išjungti negalima (ir per CLI); savo paskyros rolės / aktyvumo administratorius svetainėje nekeičia.
+
+## Prisiėmimas, komentarai ir istorija (6C)
+
+- **Prisiėmimas:** programuotojas klaidos detalėse spaudžia „Prisiimti klaidą“ (tik nepriskirtą savo kategorijos klaidą; būsena nekeičiama). Kiti tos kategorijos programuotojai klaidą mato su atsakingo vardu, bet perimti negali. Būseną keisti galima tik prisiėmus; savo klaidos galima „Atsisakyti“. Darbo aplinkoje filtrai: *Visos mano kategorijų*, *Nepriskirtos*, *Mano prisiimtos*.
+- **Administratorius** klaidos detalėse priskiria, pakeičia ar panaikina atsakingą (sąraše – tik aktyvūs tos kategorijos programuotojai).
+- **Kategorijos keitimas:** programuotojas (nepriskirtos arba savo klaidos) pasirenka naują kategoriją ir įrašo priežastį. Kategorija tampa žmogaus nustatyta, prioritetas / sudėtingumas nepatvirtinami, modelio prognozė išsaugoma, individualus priskyrimas panaikinamas, būsena nekeičiama. Klaida iškart pereina į naujos kategorijos eilę (arba administratoriui, jei „Kita“ / nėra programuotojo); programuotojas grąžinamas į darbo aplinką su pranešimu.
+- **Vidiniai komentarai** (iki 2000 simbolių) ir **veiksmų istorija** (prisiėmimas, atsisakymas, priskyrimai, būsena, kategorija, automatinis priskyrimo panaikinimas – su autoriumi, ankstesne ir nauja reikšme, laiku ir paaiškinimu) rodomi administratoriaus ir programuotojo detalėse. Testuotojas jų nemato.
+- **Vientisumas:** išjungus programuotoją, pakeitus jo rolę ar specializacijas, administratoriui pakeitus kategoriją ar pakartotinei klasifikacijai pakeitus kategoriją, nebegaliojantys priskyrimai panaikinami automatiškai (su istorijos įrašu).
 
 ### Esamo administratoriaus išsaugojimas
 

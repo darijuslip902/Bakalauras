@@ -152,6 +152,33 @@ CREATE TABLE IF NOT EXISTS developer_categories (
 );
 CREATE INDEX IF NOT EXISTS idx_developer_categories_category
     ON developer_categories (category_label, user_id);
+
+-- 6C: vidiniai komentarai (mato tik administratorius ir klaidą pasiekiantys programuotojai).
+-- Redaguoti / trinti šiame etape negalima; keičiant kategoriją ar atsakingą jie išlieka.
+CREATE TABLE IF NOT EXISTS bug_comments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    bug_report_id INTEGER NOT NULL REFERENCES bug_reports(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL REFERENCES users(id),
+    body TEXT NOT NULL CHECK (length(body) BETWEEN 1 AND 2000),
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_bug_comments_report ON bug_comments (bug_report_id, id);
+
+-- 6C: struktūrizuota klaidos veiksmų istorija (prisiėmimas, priskyrimas, būsena, kategorija ir
+-- automatinis priskyrimo panaikinimas). Rašoma toje pačioje transakcijoje kaip pats pakeitimas.
+-- actor_user_id NULL – sistemos veiksmas (pvz. automatinis perklasifikavimas).
+CREATE TABLE IF NOT EXISTS bug_activity_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    bug_report_id INTEGER NOT NULL REFERENCES bug_reports(id) ON DELETE CASCADE,
+    actor_user_id INTEGER REFERENCES users(id),
+    action TEXT NOT NULL CHECK (action IN ('claimed', 'unclaimed', 'assigned', 'reassigned', 'unassigned',
+        'assignment_cleared', 'status_changed', 'category_changed')),
+    old_value TEXT,
+    new_value TEXT,
+    note TEXT,
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_bug_activity_log_report ON bug_activity_log (bug_report_id, id);
 """
 
 # Stulpeliai, pridėti vėlesniuose etapuose. Senoms DB jie pridedami ALTER TABLE
@@ -178,11 +205,14 @@ _ADDED_COLUMNS = {
     ),
     # 6A: kas pateikė pranešimą (tik prisijungus). Seni ir svečių pranešimai lieka NULL.
     ("bug_reports", "reporter_user_id"): "INTEGER REFERENCES users(id)",
+    # 6C: individualiai atsakingas programuotojas. Seni įrašai lieka NULL (nepriskirti).
+    ("bug_reports", "assigned_user_id"): "INTEGER REFERENCES users(id)",
 }
 
 # Indeksai stulpeliams, kurie gali būti pridėti tik per ALTER (vykdomi po _ADDED_COLUMNS).
 _POST_MIGRATION_SQL = """
 CREATE INDEX IF NOT EXISTS idx_bug_reports_reporter ON bug_reports (reporter_user_id, id);
+CREATE INDEX IF NOT EXISTS idx_bug_reports_assigned ON bug_reports (assigned_user_id, id);
 """
 
 
