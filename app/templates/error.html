@@ -1,16 +1,14 @@
-<!doctype html>
-<html lang="lt">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{{ title }}</title>
-  <link rel="stylesheet" href="{{ url_for('static', path='styles.css') }}">
-</head>
-<body>
-  <main>
-    <h1>{{ title }}</h1>
-    <p class="error" role="alert">{{ message }}</p>
-    <p><a href="/">Į pradžią</a></p>
-  </main>
-</body>
-</html>
+{% extends "public_base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}{{ title }}{% endblock %}
+{% block main_class %} narrow-page{% endblock %}
+{% block content %}
+<div class="card result-card">
+  <div class="result-icon danger">{{ icon("alert") }}</div>
+  <h1>{{ title }}</h1>
+  <p class="error" role="alert">{{ message }}</p>
+  <div class="form-actions">
+    <a class="button" href="/">Į pradžią</a>
+  </div>
+</div>
+{% endblock %}

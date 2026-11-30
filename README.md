@@ -4,9 +4,9 @@ Internetinis prototipas: klientas arba testuotojas be paskyros pateikia klaidą,
 
 Technologijos: Python, FastAPI, Jinja2, HTML/CSS, SQLite, scikit-learn (TF-IDF + Logistic Regression), pytest. Claude API naudojamas tik atskirame mokymo duomenų žymėjimo CLI, ne svetainėje.
 
-## Dabartinė būklė (2026-11-29, 6C šakoje)
+## Dabartinė būklė (2026-11-30, 6D šakoje)
 
-0–5D etapai baigti, PR #11 sujungtas į main. Modelių versija `20261113-125330`. 6A (paskyros, rolės) ir 6B (specializacijos, naudotojų administravimas, paskirstymas pagal kategorijas) sujungti į main (PR #14, #15). **6C (individualus prisiėmimas, programuotojo kategorijos keitimas, komentarai, veiksmų istorija) įgyvendintas šakoje `claude/phase-6c-assignment-workflow`**; 6D–6E dar neįgyvendinti. Statistikos puslapis neprivalomas. P0 paliekamas, nors jo atpažinimas silpnas.
+0–5D etapai baigti, PR #11 sujungtas į main. Modelių versija `20261113-125330`. 6A (paskyros, rolės) ir 6B (specializacijos, naudotojų administravimas, paskirstymas pagal kategorijas) ir 6C (prisiėmimas, kategorijos keitimas, komentarai, istorija) sujungti į main (PR #14–#16). **6D (vientisas responsyvus dizainas) įgyvendintas šakoje `claude/phase-6d-ui-redesign`**; 6E dar neįgyvendintas. Statistikos puslapis neprivalomas. P0 paliekamas, nors jo atpažinimas silpnas.
 
 - 40 024 importuoti GitHub įrašai; 23 884 sėkmingos DI anotacijos (19 412 tinkamų, 4 472 netinkamų).
 - 18 267 mokymo ir validacijos pavyzdžiai; 1 120 atrinktų testo įrašų, iš jų 901 tinkamas (visi 901 su DI etalonu); 30 pilotinių įrašų.
@@ -19,8 +19,8 @@ Technologijos: Python, FastAPI, Jinja2, HTML/CSS, SQLite, scikit-learn (TF-IDF +
 - **6A (sujungta į main):** DB naudotojų paskyros, vieša testuotojo registracija, saugus prisijungimas, rolės (`tester`, `developer`, `admin`) ir savo pranešimų peržiūra. Žr. skyrių „Naudotojų paskyros ir rolės (6A)“.
 - **6B (sujungta į main):** naudotojų valdymas `/admin/users`, programuotojų specializacijos (kategorijos), programuotojo darbo aplinka `/developer/dashboard` ir automatinis paskirstymas pagal kategoriją. Žr. skyrių „Programuotojai ir paskirstymas (6B)“.
 - **6C (įgyvendinta):** klaidos prisiėmimas, programuotojo kategorijos keitimas, vidiniai komentarai, veiksmų istorija. Žr. skyrių „Prisiėmimas, komentarai ir istorija (6C)“.
-- **6D:** galutinis vientisas mobiliesiems pritaikytas dizainas.
-- **6E:** asmeninės darbo apžvalgos ir filtrai. Multi-tenancy atidėtas; kol kas **vienai įmonei vienas diegimas**.
+- **6D (įgyvendinta):** vientisas responsyvus dizainas – šoninė navigacija pagal rolę, mobilusis meniu, dviejų kolonų klaidos detalės, spalvotos būsenų / prioritetų žymos. Žr. skyrių „Sąsajos dizainas (6D)“.
+- **6E (planas):** asmeninės darbo apžvalgos ir filtrai; 6E patvirtinti papildymai naudotojų puslapiui: serverio pusės paieška pagal vardą ir el. paštą, filtrai pagal rolę ir aktyvumą, puslapiavimas po 25 naudotojus, rikiavimas pagal registracijos datą. Multi-tenancy atidėtas; kol kas **vienai įmonei vienas diegimas**.
 
 `.env` administratorius išlieka ir automatiškai perkeliamas į `users` lentelę (žr. toliau). Plačiau – [planuose](docs/IMPLEMENTATION_PLAN.md) ir [architektūroje](ARCHITECTURE.md).
 
@@ -105,6 +105,15 @@ Programa `.env` failą nuskaito pati paleidimo metu; jei kintamasis jau nustatyt
 Klaidą mato visi aktyvūs tos kategorijos programuotojai. Administratoriaus sąraše rodomi skaičiai ir filtras „Paskirstymas“: *Programuotojų eilėje*, *Nėra programuotojo* (kategorija be aktyvaus programuotojo), *Reikia administratoriaus peržiūros*. Patvirtinus ar pakeitus kategoriją, pakeitus specializacijas, rolę ar aktyvumą, matomumas pasikeičia iš karto (skaičiuojama kiekvienos užklausos metu, pranešimai nekopijuojami). Pakeitus programuotojo rolę į kitą, jo specializacijos pašalinamos.
 
 **Apsaugos:** visos teisės tikrinamos serveryje; svetimos kategorijos klaidos URL ar būsenos POST programuotojui grąžina 404; visos keičiančios formos turi CSRF žetoną; paskutinio aktyvaus administratoriaus rolės pakeisti ar paskyros išjungti negalima (ir per CLI); savo paskyros rolės / aktyvumo administratorius svetainėje nekeičia.
+
+## Sąsajos dizainas (6D)
+
+- **Šablonai:** `base.html` (dokumento karkasas, CSS, `app.js`), `public_base.html` (svečio antraštė: Pradžia, Pateikti klaidą, Prisijungti, Registruotis), `internal_base.html` (šoninė navigacija pagal rolę, viršutinė juosta su puslapio pavadinimu ir naudotoju, atsijungimas). `/report` ir patvirtinimo puslapis prisijungusiam rodomi vidinėje aplinkoje, svečiui – viešoje.
+- **Navigacija:** administratorius – Klaidų valdymas, Naudotojai, GitHub importas, Mokymo duomenys, Pateikti klaidą, Mano pranešimai; programuotojas – Darbo aplinka, Pateikti klaidą, Mano pranešimai; testuotojas – Pateikti klaidą, Mano pranešimai. Visur – atsijungimas. Teisės ir toliau tikrinamos serveryje.
+- **Komponentai:** `_macros.html` (būsenų, prioritetų, paskirstymo žymos, pranešimai, tuščios būsenos, filtrų laukai), `_workflow.html` (komentarai, veiksmų istorijos laiko juosta, nepatikimos klasifikacijos įspėjimas), `_icons.html` (savos paprastos SVG piktogramos), `_auth.html` (slaptažodžio laukas su „Rodyti“).
+- **CSS (`app/static/styles.css`):** kintamieji spalvoms, tarpams, šriftams, rėmeliams; sisteminiai šriftai, be CDN ir karkasų. Prioritetai: P0 raudona, P1 oranžinė, P2 gintarinė, P3 pilka; būsenos: Nauja pilka, Taisoma mėlyna, Išspręsta žalia; nepatikima kategorija – gintarinis įspėjimas. Spalva visada su tekstu. Automatinė prognozė – kursyvu / brūkšniniu rėmeliu.
+- **Responsyvumas:** ≥1024 px – šoninė juosta; mažesniame ekrane ji paslepiama ir atidaroma meniu mygtuku (Esc uždaro); ≤760 px lentelės virsta kortelėmis, detalių dvi kolonos – viena. Patikrinta 390 / 768 / 1280 / 1920 px be viso puslapio horizontalaus slinkimo.
+- **JavaScript (`app/static/app.js`, be priklausomybių):** mobilusis meniu, slaptažodžio rodymas, simbolių skaitiklis. Be JS svetainė veikia (slaptažodžio mygtukas tada nerodomas).
 
 ## Prisiėmimas, komentarai ir istorija (6C)
 

@@ -1,8 +1,8 @@
 # Sistemos architektūra
 
-## Dabartinė realizacija (6A–6B sujungtos, 6C šakoje) ir 6 etapo planas (2026-11-29)
+## Dabartinė realizacija (6A–6C sujungtos, 6D šakoje) ir 6 etapo planas (2026-11-30)
 
-0–5D etapai baigti, PR #11 sujungtas į main. Modelių versija `20261113-125330`. 6 etapo reikalavimai aptarti su darbo vadovu ir pasirinkta vienos organizacijos kryptis. 6A ir 6B sujungti į main (PR #14, #15). **6C įgyvendintas šakoje `claude/phase-6c-assignment-workflow`** (žr. 13 skyrių „6C – įgyvendinta“); 6D–6E dar neįgyvendinti. Statistikos puslapis nėra privalomas. P0 paliekamas, nors jo atpažinimas silpnas.
+0–5D etapai baigti, PR #11 sujungtas į main. Modelių versija `20261113-125330`. 6 etapo reikalavimai aptarti su darbo vadovu ir pasirinkta vienos organizacijos kryptis. 6A–6C sujungti į main (PR #14–#16). **6D įgyvendintas šakoje `claude/phase-6d-ui-redesign`** (žr. 13 skyrių „6D – įgyvendinta“); 6E dar neįgyvendintas. Statistikos puslapis nėra privalomas. P0 paliekamas, nors jo atpažinimas silpnas.
 
 - 40 024 importuoti GitHub įrašai; 23 884 sėkmingos DI anotacijos (19 412 tinkamų, 4 472 netinkamų).
 - 18 267 mokymo ir validacijos pavyzdžiai; 1 120 atrinktų testo įrašų, iš jų 901 tinkamas (visi 901 su DI etalonu); 30 pilotinių įrašų.
@@ -350,7 +350,21 @@ Nauja registracija sukuria **tik `tester` rolę**; `developer` ar `admin` teisė
 - **Maršrutai:** `POST /developer/reports/{id}/claim|unclaim|status|category|comments`, `POST /dashboard/reports/{id}/assignment|comments`; visi su sesijos CSRF, programuotojo – svetimai klaidai 404.
 - **Neįgyvendinta (vėlesni etapai):** komentarų redagavimas / trynimas, priedai, pranešimai, darbo krūvio balansavimas, automatinis individualus priskyrimas, 6D dizainas.
 
-### 6D–6E (tik planas)
+### 6D – įgyvendinta (2026-11-30, šaka `claude/phase-6d-ui-redesign`)
+
+Tik pateikimo sluoksnis: maršrutai, kontekstai, CSRF laukai, formų veiksmai, DB schema, modeliai ir paskirstymo taisyklės nepakeisti.
+
+- **Šablonų hierarchija:** `base.html` → `public_base.html` (svečias, prisijungimas, registracija, klaidų puslapiai) ir `internal_base.html` (prisijungusiems: šoninė navigacija pagal `session.role`, viršutinė juosta, `<main id="main">`, „Pereiti prie turinio“ nuoroda). `report_form.html` / `report_submitted.html` pasirenka bazę pagal sesiją (`extends ... if session else ...`). Aktyvus meniu punktas – `active` kintamasis.
+- **Bendri komponentai:** `_macros.html` (status_badge, priority_badge, shown_label, routing_badge, assignee, alert, empty_state, filter_select, search_field), `_workflow.html` (komentarai, laiko juosta, įspėjimai), `_icons.html`, `_auth.html`.
+- **CSS:** vienas `styles.css` su `:root` kintamaisiais; komponentai `.card`, `.badge.*`, `.segment`, `.filters`, `.table-card`, `table.responsive`, `.props`, `.timeline`, `.comment`, `.notice/.error/.success`, `.empty`. Lentelės ≤760 px virsta kortelėmis per `data-label`.
+- **Detalės:** kairėje – aprašymas, komentarai, veiksmų istorija; dešinėje – būsena / paskirstymas / atsakingas su formomis, klasifikacija (žmogaus vs. modelio reikšmės, įspėjimai, patvirtinimo forma, techninė informacija `details` bloke), datos. Atsakingas programuotojas rodomas vieną kartą (6C pastaba ištaisyta).
+- **JS:** `app/static/app.js` – mobilusis meniu (`aria-expanded`, Esc), slaptažodžio rodymas, simbolių skaitiklis; be išorinių bibliotekų ir CDN.
+
+### 6E – patvirtinti papildymai (tik planas)
+
+6E patvirtinti papildymai naudotojų puslapiui: serverio pusės paieška pagal vardą ir el. paštą, filtrai pagal rolę ir aktyvumą, puslapiavimas po 25 naudotojus, rikiavimas pagal registracijos datą. Taip pat pagal rolę pritaikyti apžvalgų skaičiai ir saugūs filtrai. Naudotojų puslapio dizainas (`.toolbar` virš sąrašo) paruoštas šiems valdikliams.
+
+### 6E–7 (tik planas)
 
 6C: klaidos prisiėmimas / `assigned_user_id`, komentarai (`bug_comments`), audito istorija; senų klasifikacijos patvirtinimų niekada neperrašyti. 6D: vieningas responsyvus viešų ir vidinių puslapių dizainas, prieinami formų laukų pavadinimai ir kontrastas, be React/Node. 6E: pagal rolę pritaikyti dashboard skaičiai, saugūs filtrai, naudotojo paskyros nustatymai ir pranešimų indikatoriai; atskiro ML statistikos puslapio nereikalaujama. 7: galutiniai testai, saugumas, diegimo ir darbo dokumentacija.
 

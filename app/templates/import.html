@@ -1,37 +1,52 @@
 {% extends "internal_base.html" %}
-{% block title %}GitHub issues importas{% endblock %}
+{% import "_macros.html" as ui %}
+{% from "_icons.html" import icon %}
+{% set active = "import" %}
+{% block title %}GitHub importas{% endblock %}
 {% block content %}
-<h1>GitHub issues importas</h1>
-<p>Importuojami tik vieši issues (pull request įrašai praleidžiami). GitHub duomenys nekeičiami.</p>
+<div class="page-header">
+  <div>
+    <h1>GitHub issues importas</h1>
+    <p>Importuojami tik vieši issues (pull request įrašai praleidžiami) mokymo duomenims. GitHub duomenys nekeičiami.</p>
+  </div>
+</div>
 
-{% if error %}
-<p class="error" role="alert">{{ error }}</p>
-{% endif %}
+{{ ui.alert("error", error) }}
 
-{% if result %}
-<section aria-labelledby="result-heading">
-  <h2 id="result-heading">Importo rezultatas: {{ imported_repository }}</h2>
-  <dl>
-    <dt>Importuota naujų</dt><dd>{{ result.imported }}</dd>
-    <dt>Atnaujinta esamų</dt><dd>{{ result.updated }}</dd>
-    <dt>Praleista (pull request)</dt><dd>{{ result.skipped_pull_requests }}</dd>
-    <dt>Nepavyko</dt><dd>{{ result.failed }}</dd>
-  </dl>
-</section>
-{% endif %}
+<div class="report-layout">
+  <form class="card" method="post" action="/import">
+    <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
+    <div class="form-field">
+      <label for="repository">Repozitorija (owner/repo)</label>
+      <input id="repository" name="repository" type="text" required placeholder="pvz., owner/repo" value="{{ repository }}">
+    </div>
+    <div class="form-field">
+      <label for="limit">Didžiausias importuojamų issues kiekis (1&ndash;{{ max_limit }})</label>
+      <input id="limit" name="limit" type="number" min="1" max="{{ max_limit }}" required value="{{ limit }}">
+    </div>
+    <button type="submit">{{ icon("download") }}Importuoti</button>
+  </form>
 
-<form method="post" action="/import">
-  <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
-  <p>
-    <label for="repository">Repozitorija (owner/repo)</label><br>
-    <input id="repository" name="repository" type="text" required
-           placeholder="pvz., owner/repo" value="{{ repository }}">
-  </p>
-  <p>
-    <label for="limit">Didžiausias importuojamų issues kiekis (1&ndash;{{ max_limit }})</label><br>
-    <input id="limit" name="limit" type="number" min="1" max="{{ max_limit }}" required
-           value="{{ limit }}">
-  </p>
-  <button type="submit">Importuoti</button>
-</form>
+  {% if result %}
+  <section class="card" aria-labelledby="result-heading">
+    <h2 id="result-heading">Importo rezultatas: {{ imported_repository }}</h2>
+    <dl class="meta">
+      <dt>Importuota naujų</dt><dd>{{ result.imported }}</dd>
+      <dt>Atnaujinta esamų</dt><dd>{{ result.updated }}</dd>
+      <dt>Praleista (pull request)</dt><dd>{{ result.skipped_pull_requests }}</dd>
+      <dt>Nepavyko</dt><dd>{{ result.failed }}</dd>
+    </dl>
+    <p class="side-note"><a href="/dashboard/training-data">Peržiūrėti mokymo duomenis</a></p>
+  </section>
+  {% else %}
+  <aside class="card tips">
+    <h2>Kaip tai veikia</h2>
+    <ul>
+      <li>Nurodykite viešą repozitoriją formatu <code>owner/repo</code>.</li>
+      <li>Jau importuoti issues atnaujinami, žmogaus žymos neperrašomos.</li>
+      <li>Importuoti įrašai matomi skiltyje „Mokymo duomenys“.</li>
+    </ul>
+  </aside>
+  {% endif %}
+</div>
 {% endblock %}

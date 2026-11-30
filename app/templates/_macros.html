@@ -1,16 +1,26 @@
-{# Bendri vidinės aplinkos elementai. #}
+{# Bendri vidinės aplinkos komponentai (6D). Visos žymos turi tekstą – spalva tik papildo reikšmę. #}
+{% from "_icons.html" import icon %}
+
 {% macro status_badge(status, labels) -%}
 <span class="badge status-{{ status }}">{{ labels.get(status, status) }}</span>
 {%- endmacro %}
 
+{# Patvirtinta reikšmė be papildomo žymėjimo (naudojama „Patvirtinta klasifikacija“ bloke). #}
 {% macro label_value(value, labels) -%}
 {% if value %}{{ labels.get(value, value) }}{% else %}<span class="muted nowrap">Dar nenustatyta</span>{% endif %}
 {%- endmacro %}
 
-{# Patvirtinta žyma; jei jos nėra – automatinė prognozė (pilkesnė, kursyvu), be papildomų žymų. #}
+{# Žmogaus reikšmė; jei jos nėra – automatinė prognozė (kursyvu, su paaiškinimu title atribute). #}
 {% macro shown_label(confirmed, auto, labels) -%}
 {% if confirmed %}<span class="label-value">{{ labels.get(confirmed, confirmed) }}</span>
 {%- elif auto %}<span class="label-value predicted" title="Automatinė prognozė, dar nepatvirtinta">{{ labels.get(auto, auto) }}</span>
+{%- else %}<span class="muted nowrap">Dar nenustatyta</span>{% endif %}
+{%- endmacro %}
+
+{# Prioritetas spalvota žyma: P0 raudona, P1 oranžinė, P2 gintarinė, P3 pilka. Prognozė – brūkšniniu rėmeliu. #}
+{% macro priority_badge(confirmed, auto, labels) -%}
+{% set value = confirmed or auto %}
+{%- if value %}<span class="badge priority-{{ value }}{% if not confirmed %} predicted{% endif %}"{% if not confirmed %} title="Automatinė prognozė, dar nepatvirtinta"{% endif %}>{{ labels.get(value, value) }}</span>
 {%- else %}<span class="muted nowrap">Dar nenustatyta</span>{% endif %}
 {%- endmacro %}
 
@@ -21,12 +31,15 @@
 {%- else %}<span class="badge state-none">Neklasifikuota</span>{% endif %}
 {%- endmacro %}
 
-{# 6B: kur klaida paskirstyta (programuotojų eilė / nėra programuotojo / administratoriaus peržiūra). #}
+{# 6B: paskirstymo būsena (eilė / nėra programuotojo / administratoriaus peržiūra). Atsakingas rodomas atskirai. #}
 {% macro routing_badge(report, labels, category_labels) -%}
 <span class="badge routing-{{ report.routing_state }}">{{ labels[report.routing_state] }}</span>
-{%- if report.routed_category %} <span class="muted small nowrap">{{ category_labels.get(report.routed_category, report.routed_category) }}</span>{% endif %}
-{%- if report.category_unreliable %} <span class="badge state-pending" title="Kategorijos prognozė nepatikima">Nepatikima</span>{% endif %}
-{%- if report.assignee_username %}<br><span class="small nowrap">Atsakingas: {{ report.assignee_username }}</span>{% endif %}
+{%- endmacro %}
+
+{% macro assignee(report, session=None) -%}
+{% if session and report.assigned_user_id == session.user_id %}<strong>Jūs</strong>
+{%- elif report.assignee_username %}<span class="nowrap">{{ report.assignee_username }}</span>
+{%- else %}<span class="muted">Nepriskirta</span>{% endif %}
 {%- endmacro %}
 
 {% macro annotation_badge(status, labels) -%}
@@ -35,4 +48,34 @@
 
 {% macro suitability_badge(value, labels) -%}
 <span class="badge suitability-{{ value }}">{{ labels.get(value, value) }}</span>
+{%- endmacro %}
+
+{# Pranešimų blokai su piktograma. #}
+{% macro alert(kind, text) -%}
+{% if text %}<div class="{{ 'error' if kind == 'error' else kind }}" role="{{ 'alert' if kind == 'error' else 'status' }}">{{ icon({'error': 'alert', 'success': 'check'}.get(kind, 'info')) }}<div>{{ text }}</div></div>{% endif %}
+{%- endmacro %}
+
+{% macro empty_state(title, text="", icon_name="inbox") -%}
+<div class="empty">{{ icon(icon_name) }}<strong>{{ title }}</strong>{% if text %}<span>{{ text }}</span>{% endif %}</div>
+{%- endmacro %}
+
+{# Filtro pasirinkimas su „visi“ ir (neprivaloma) „Dar nenustatyta“ reikšme. #}
+{% macro filter_select(name, label, labels, current, all_text="Visi", unset=None) -%}
+<div class="filter-field">
+  <label for="f-{{ name }}">{{ label }}</label>
+  <select id="f-{{ name }}" name="{{ name }}">
+    <option value="">{{ all_text }}</option>
+    {% if unset %}<option value="{{ unset }}"{% if current == unset %} selected{% endif %}>Dar nenustatyta</option>{% endif %}
+    {% for value, text in labels.items() %}
+    <option value="{{ value }}"{% if current == value %} selected{% endif %}>{{ text }}</option>
+    {% endfor %}
+  </select>
+</div>
+{%- endmacro %}
+
+{% macro search_field(value, placeholder="Pavadinimas arba aprašymas") -%}
+<div class="filter-field search">
+  <label for="q">Paieška</label>
+  <div class="search-input">{{ icon("search") }}<input id="q" name="q" type="search" value="{{ value }}" placeholder="{{ placeholder }}"></div>
+</div>
 {%- endmacro %}

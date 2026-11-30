@@ -1,0 +1,31 @@
+{# 6D: minimalistinės SVG piktogramos (savos, paprastos geometrinės formos). Dekoratyvinės – aria-hidden;
+   prasmę visada perteikia šalia esantis tekstas arba aria-label. #}
+{% macro icon(name, cls="") -%}
+<svg class="icon {{ cls }}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+{%- if name == "bug" %}<rect x="7" y="7" width="10" height="13" rx="5"/><path d="M12 11v9M7 12H3M21 12h-4M7 17H4M20 17h-3M8 8 5 5M16 8l3-3M9 7a3 3 0 0 1 6 0"/>
+{%- elif name == "list" %}<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>
+{%- elif name == "users" %}<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/>
+{%- elif name == "download" %}<path d="M12 4v11M7 10l5 5 5-5M4 19h16"/>
+{%- elif name == "database" %}<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/>
+{%- elif name == "plus" %}<path d="M12 5v14M5 12h14"/>
+{%- elif name == "inbox" %}<path d="M3 13l3-8h12l3 8v6H3zM3 13h5l1.5 2.5h5L16 13h5"/>
+{%- elif name == "briefcase" %}<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5h6v2M3 13h18"/>
+{%- elif name == "logout" %}<path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M10 16l-4-4 4-4M6 12h10"/>
+{%- elif name == "menu" %}<path d="M4 6h16M4 12h16M4 18h16"/>
+{%- elif name == "close" %}<path d="M6 6l12 12M18 6 6 18"/>
+{%- elif name == "check" %}<path d="M5 12.5l4.5 4.5L19 7.5"/>
+{%- elif name == "alert" %}<path d="M12 4 2.5 20h19z"/><path d="M12 10v4.5M12 17.5v.01"/>
+{%- elif name == "info" %}<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/>
+{%- elif name == "search" %}<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>
+{%- elif name == "arrow-left" %}<path d="M19 12H5M11 6l-6 6 6 6"/>
+{%- elif name == "arrow-right" %}<path d="M5 12h14M13 6l6 6-6 6"/>
+{%- elif name == "home" %}<path d="M4 11l8-7 8 7v9H4zM10 20v-5h4v5"/>
+{%- elif name == "send" %}<path d="M4 12l16-8-6 16-2.5-6.5z"/>
+{%- elif name == "cpu" %}<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M10 10h4v4h-4zM9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3"/>
+{%- elif name == "share" %}<circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.2 10.8l7.6-3.6M8.2 13.2l7.6 3.6"/>
+{%- elif name == "message" %}<path d="M4 5h16v11H9l-5 4z"/>
+{%- elif name == "clock" %}<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>
+{%- elif name == "external" %}<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>
+{%- endif -%}
+</svg>
+{%- endmacro %}

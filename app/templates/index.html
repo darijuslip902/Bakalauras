@@ -1,22 +1,42 @@
-<!doctype html>
-<html lang="lt">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Klaidų klasifikavimo ir prioritizavimo sistema</title>
-  <link rel="stylesheet" href="{{ url_for('static', path='styles.css') }}">
-</head>
-<body>
-  <main>
-    <h1>Klaidų klasifikavimo ir prioritizavimo sistema</h1>
-    <p>Bakalauro darbo prototipas. Klientai ir testuotojai gali pranešti apie klaidą be paskyros, o programuotojai prisijungę tvarko pranešimus vidinėje aplinkoje. Automatinis klasifikavimas bus pridėtas vėlesniuose etapuose.</p>
-    <p><a href="/report">Pranešti apie klaidą</a></p>
+{% extends "public_base.html" %}
+{% from "_icons.html" import icon %}
+{% set public_active = "home" %}
+{% block document_title %}Klaidų klasifikavimo ir prioritizavimo sistema{% endblock %}
+{% block content %}
+<section class="hero">
+  <h1>Klaidų klasifikavimo ir prioritizavimo sistema</h1>
+  <p class="lead">Pateikite pastebėtą programinės įrangos klaidą – sistema ją automatiškai klasifikuoja ir perduoda atitinkamos srities programuotojams.</p>
+  <div class="hero-actions">
+    <a class="button large" href="/report">{{ icon("plus") }}Pateikti klaidą</a>
     {% if session %}
-    <p><a href="{{ {'admin': '/dashboard', 'developer': '/developer/dashboard'}.get(session.role, '/my/reports') }}">Mano aplinka</a> ({{ session.username }})</p>
+    <a class="button secondary large" href="{{ {'admin': '/dashboard', 'developer': '/developer/dashboard'}.get(session.role, '/my/reports') }}">Atidaryti mano aplinką</a>
     {% else %}
-    <p><a href="/login">Prisijungti</a> · <a href="/register">Registruotis</a></p>
+    <a class="button secondary large" href="/login">Prisijungti</a>
     {% endif %}
-    <p><a href="/health">Sveikatos patikrinimas</a></p>
-  </main>
-</body>
-</html>
+  </div>
+  {% if session %}
+  <p class="muted small hero-note">Prisijungę kaip <strong>{{ session.username }}</strong>.</p>
+  {% else %}
+  <p class="muted small hero-note">Pranešti galima ir be paskyros. Norite matyti savo pranešimų būsenas? <a href="/register">Užsiregistruokite</a>.</p>
+  {% endif %}
+</section>
+
+<h2 class="section-title">Kaip tai veikia</h2>
+<ol class="steps">
+  <li>
+    <span class="step-number" aria-hidden="true">1</span>
+    <h2>Pateikiate klaidos aprašymą</h2>
+    <p>Užpildote pavadinimą ir aprašymą: ką darėte, kas įvyko ir ko tikėjotės.</p>
+  </li>
+  <li>
+    <span class="step-number" aria-hidden="true">2</span>
+    <h2>Sistema nustato kategoriją, prioritetą ir sudėtingumą</h2>
+    <p>Vietiniai mašininio mokymosi modeliai pasiūlo klasifikaciją; nepatikimos prognozės pažymimos, o žmogus gali jas patikslinti.</p>
+  </li>
+  <li>
+    <span class="step-number" aria-hidden="true">3</span>
+    <h2>Klaida perduodama programuotojams</h2>
+    <p>Pagal kategoriją klaida patenka į atitinkamos specializacijos programuotojų eilę, kur ją galima prisiimti ir išspręsti.</p>
+  </li>
+</ol>
+{% endblock %}
