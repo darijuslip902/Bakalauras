@@ -160,7 +160,7 @@ Visų limitų suma 40 161 (sąmoningai su atsarga: dalis etikečių turės maži
 
 **Priėmimas:** testai patvirtina limitų, `--counts`, atsarginės kopijos ir artimų dublikatų elgesį; testo įrašai niekada nepatenka į mokymą; esama DB ir anotacijos nekeičiamos. Rezultatų (kokybės pagerėjimo) neteigiama, kol nėra naujo mokymo.
 
-## 6 etapas – vienos organizacijos paskyros, paskirstymas ir UX (PATVIRTINTAS PLANAS; 6A–6B SUJUNGTI, 6C ĮGYVENDINTAS, 6D–6E NEĮGYVENDINTI)
+## 6 etapas – vienos organizacijos paskyros, paskirstymas ir UX (PATVIRTINTAS PLANAS; 6A–6C SUJUNGTI, 6D ĮGYVENDINTAS, 6E NEĮGYVENDINTAS)
 
 Darbo vadovas pasiūlė išbaigti svetainę, registraciją / prisijungimą ir klaidų paskirstymą. Nuspręsta pradėti **vienos organizacijos** sprendimu. Multi-tenancy neįgyvendinti dabar; toks funkcionalumas būtų atskiras vėlesnis projektavimo etapas. 0–5D kodas išlieka kaip yra. Modelių atnaujinimas ir papildomas mokamas DI žymėjimas neplanuojami. Plačiau žr. ARCHITECTURE.md 13 skyrių.
 
@@ -180,19 +180,23 @@ Administratorius gali priskirti programuotojui 1+ kategorijas, ta pati kategorij
 
 **Įgyvendinta (2026-11-28):** lentelė `developer_categories` (idempotentiška migracija); `/admin/users` – naudotojų sąrašas be maišų, rolė, aktyvumas, specializacijos (CSRF, serverio validacija, paskutinio aktyvaus administratoriaus apsauga servise ir CLI, specializacijų pašalinimas pakeitus `developer` rolę); paskirstymas SQL lygmeniu (patvirtinta kategorija → naujausia `ok` prognozė be `needs_review` → kitaip administratoriaus peržiūra; `other` visada peržiūrai); `/developer/dashboard`, detalės ir būsenos keitimas tik savo kategorijų klaidoms (kitaip 404); administratoriaus sąraše paskirstymo skaičiai, stulpelis ir filtras, detalėse paskirstymo būsena; navigacija ir `next` pagal rolę. Testai: `tests/test_routing.py` (68); `tests/test_users.py` pritaikyti 3 testai (programuotojo pradinis puslapis, nebėra „kitame etape“ pranešimo, rolės keitimo testui pridėtas antras administratorius dėl naujos apsaugos).
 
-### 6C – konkrečios klaidos prisiėmimas, komentarai, auditavimas (ĮGYVENDINTA šakoje `claude/phase-6c-assignment-workflow`, laukia PR sujungimo)
+### 6C – konkrečios klaidos prisiėmimas, komentarai, auditavimas (ĮGYVENDINTA, PR #16 sujungtas į main)
 
 Programuotojas iš savo kategorijos klaidų gali prisiimti konkrečią klaidą; kiti mato prisiėmimo būseną, neperrašo savavališkai. Numatyti komentarai ir būsenų / paskyrimų pakeitimų istorija, nesugadinant esamos `classification_confirmations` istorijos.
 
 **Įgyvendinta (2026-11-29):** paskirstymas nebeblokuojamas dėl `needs_review` (žemas įvertis / nepatikimas vertimas tik įspėjimas; `other`, nėra kategorijos ar nepavykęs naujausias paleidimas – administratoriui); `assigned_user_id`, `bug_comments`, `bug_activity_log` (idempotentiška migracija); atominis prisiėmimas / atsisakymas, administratoriaus priskyrimas tik tinkamam programuotojui, būsena tik prisiimtai klaidai; programuotojo kategorijos keitimas su priežastimi (žmogaus kategorija, priskyrimas panaikinamas, prognozė ir kiti laukai nepaliečiami); vidiniai komentarai; chronologinė istorija; automatinis nebegaliojančių priskyrimų panaikinimas (išjungimas, rolė, specializacijos, administratoriaus kategorija, perklasifikavimas). Testai: `tests/test_workflow.py` (35); `tests/test_routing.py` pritaikyti 4 testai dėl sąmoningai pakeistos paskirstymo taisyklės ir prisiėmimo reikalavimo.
 
-### 6D – visų puslapių išbaigtas responsyvus dizainas (NEĮGYVENDINTA)
+### 6D – visų puslapių išbaigtas responsyvus dizainas (ĮGYVENDINTA šakoje `claude/phase-6d-ui-redesign`, laukia PR sujungimo)
 
 Vieninga navigacija pagal rolę, prisijungimas, registracija, vieša klaidos forma, mano klaidos, programuotojo ir administratoriaus darbo aplinkos; neperkrautas modernus dizainas, aiškus tekstas ir mobilioji versija. Tik FastAPI/Jinja2/CSS/šiek tiek JS, be React.
+
+**Įgyvendinta (2026-11-30):** `base.html` / `public_base.html` / `internal_base.html` (šoninė navigacija pagal rolę, viršutinė juosta, mobilusis meniu); CSS dizaino sistema su kintamaisiais; perdaryti visi puslapiai (pradinis, prisijungimas / registracija su slaptažodžio rodymu, `/report`, administratoriaus ir programuotojo sąrašai bei detalės dviem kolonomis, laiko juosta, naudotojų valdymas, mano pranešimai, importas, mokymo duomenys, klaidų puslapiai). Plati administratoriaus lentelė sutraukta iki 7 stulpelių; ≤760 px – kortelės. Logika, DB ir modeliai nepakeisti. Testai: pritaikyti 3 vizualinio teksto patikrinimai (rolės pavadinimas didžiąja raide, „nustatyta žmogaus“ žyma).
 
 ### 6E – darbo apžvalgos ir patogumas (NEĮGYVENDINTA)
 
 Matomi tik autorizuoti skaičiai ir sąrašai, asmeninės apžvalgos, paieška / prioritetų rikiavimas / naujų klaidų indikatoriai. Atskiro modelių statistikos puslapio nereikalaujama.
+
+**Patvirtintas papildymas (2026-11-30):** 6E patvirtinti papildymai naudotojų puslapiui: serverio pusės paieška pagal vardą ir el. paštą, filtrai pagal rolę ir aktyvumą, puslapiavimas po 25 naudotojus, rikiavimas pagal registracijos datą.
 
 ## 7 etapas – užbaigimas (NEPRADĖTA)
 **Tikslas:** kokybinė patikra, ne naujos funkcijos.

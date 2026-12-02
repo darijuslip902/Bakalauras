@@ -1,0 +1,8 @@
+{# 6D: bendri prisijungimo / registracijos formų elementai. #}
+{% macro password_input(id, name, autocomplete, maxlength=200, minlength=None, describedby=None, invalid=False, autofocus=False) -%}
+<div class="password-field">
+  <input id="{{ id }}" name="{{ name }}" type="password" required maxlength="{{ maxlength }}"{% if minlength %} minlength="{{ minlength }}"{% endif %}
+         autocomplete="{{ autocomplete }}"{% if describedby %} aria-describedby="{{ describedby }}"{% endif %}{% if invalid %} aria-invalid="true"{% endif %}{% if autofocus %} autofocus{% endif %}>
+  <button type="button" class="password-toggle" data-password-toggle aria-controls="{{ id }}" aria-pressed="false" hidden>Rodyti</button>
+</div>
+{%- endmacro %}

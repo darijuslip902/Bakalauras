@@ -1,6 +1,6 @@
 # Claude Code darbo užklausos
 
-0–5D etapai baigti, PR #11 sujungtas į main. 6 etapas patvirtintas darbo vadovo aptarimu: viena organizacija, paskyros ir rolės (6A), kategorijų paskirstymas (6B), klaidų prisiėmimas (6C), išbaigtas dizainas (6D), apžvalgos (6E). 6A ir 6B sujungti į main (PR #14, #15), 6C įgyvendintas šakoje `claude/phase-6c-assignment-workflow`; 6D–6E kodu dar nepradėti. Toliau pateikta aktuali užklausos forma, o ankstesnės užklausos išsaugotos kaip istorija.
+0–5D etapai baigti, PR #11 sujungtas į main. 6 etapas patvirtintas darbo vadovo aptarimu: viena organizacija, paskyros ir rolės (6A), kategorijų paskirstymas (6B), klaidų prisiėmimas (6C), išbaigtas dizainas (6D), apžvalgos (6E). 6A–6C sujungti į main (PR #14–#16), 6D įgyvendintas šakoje `claude/phase-6d-ui-redesign`; 6E kodu dar nepradėtas. Toliau pateikta aktuali užklausos forma, o ankstesnės užklausos išsaugotos kaip istorija.
 
 ## Aktualus darbo principas
 
@@ -8,7 +8,7 @@ Dirbk tik pagal naują naudotojo užduotį. Perskaityk CLAUDE.md, ARCHITECTURE.m
 
 ## Nauja artimiausia užklausa
 
-Po 6C sujungimo – 6D: vieningas responsyvus visų puslapių dizainas (žr. `docs/IMPLEMENTATION_PLAN.md` 6D). Išsaugoti 6A–6C teisių tikrinimą (`require_role`, vienintelė paskirstymo taisyklė `routed_reports_sql`, `workflow_service` transakcijos, CSRF) ir istorijas. Be apžvalgų (6E).
+Po 6D sujungimo – 6E: apžvalgos ir patogumas (žr. `docs/IMPLEMENTATION_PLAN.md` 6E), įskaitant 6E patvirtinti papildymai naudotojų puslapiui: serverio pusės paieška pagal vardą ir el. paštą, filtrai pagal rolę ir aktyvumą, puslapiavimas po 25 naudotojus, rikiavimas pagal registracijos datą. Naudoti 6D komponentus (`_macros.html`, `styles.css`) ir išsaugoti 6A–6C teisių tikrinimą.
 
 Istoriškai: 6A – users, tik tester registracija, `.env` admin perėjimas, `reporter_user_id`, „Mano pranešimai“ (įgyvendinta). 6B – `developer_categories`, `/admin/users`, `/developer/dashboard`, paskirstymas pagal kategoriją (įgyvendinta). 6C – prisiėmimas, kategorijos keitimas, komentarai, veiksmų istorija; `needs_review` tik įspėjimas (įgyvendinta).
 

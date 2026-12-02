@@ -1,53 +1,65 @@
-<!doctype html>
-<html lang="lt">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Pranešti apie klaidą</title>
-  <link rel="stylesheet" href="{{ url_for('static', path='styles.css') }}">
-</head>
-<body>
-  <main>
+{% extends "internal_base.html" if session else "public_base.html" %}
+{% import "_macros.html" as ui %}
+{% from "_icons.html" import icon %}
+{% set active = "report" %}
+{% set public_active = "report" %}
+{% block title %}Pateikti klaidą{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
     <h1>Pranešti apie klaidą</h1>
-    <p>Aprašykite pastebėtą programinės įrangos klaidą. Paskyra nereikalinga. Abu laukai privalomi.</p>
-    {% if session %}
-    <p class="notice" role="status">Esate prisijungę kaip <strong>{{ session.username }}</strong>: pranešimas bus susietas su jūsų paskyra ir matomas skiltyje <a href="/my/reports">Mano pranešimai</a>.</p>
-    {% else %}
-    <p class="muted small">Norite matyti savo pranešimų būsenas? <a href="/login">Prisijunkite</a> arba <a href="/register">užsiregistruokite</a>.</p>
-    {% endif %}
+    <p>Aprašykite pastebėtą programinės įrangos klaidą. Abu laukai privalomi. Kategoriją, prioritetą ir sudėtingumą nustato sistema.</p>
+  </div>
+</div>
 
-    {% if errors %}
-    <div class="error" role="alert">
-      <p>Pranešimas neišsiųstas. Pataisykite pažymėtus laukus:</p>
-      <ul>
-        {% for message in errors.values() %}
-        <li>{{ message }}</li>
-        {% endfor %}
-      </ul>
+{% if session %}
+<div class="notice" role="status">{{ icon("info") }}<div>Esate prisijungę kaip <strong>{{ session.username }}</strong>: pranešimas bus susietas su jūsų paskyra ir matomas skiltyje <a href="/my/reports">Mano pranešimai</a>.</div></div>
+{% endif %}
+
+{% if errors %}
+<div class="error" role="alert">{{ icon("alert") }}<div>
+  <p>Pranešimas neišsiųstas. Pataisykite pažymėtus laukus:</p>
+  <ul>
+    {% for message in errors.values() %}
+    <li>{{ message }}</li>
+    {% endfor %}
+  </ul>
+</div></div>
+{% endif %}
+
+<div class="report-layout">
+  <form class="card" method="post" action="/report">
+    <input type="hidden" name="form_csrf" value="{{ form_csrf }}">
+    <div class="form-field">
+      <label for="title">Klaidos pavadinimas</label>
+      <input id="title" name="title" type="text" required
+             maxlength="{{ title_max_length }}" value="{{ title }}" placeholder="Pvz. Neišsaugomas profilio pakeitimas"
+             {% if errors.title %}aria-invalid="true" aria-describedby="title-error"{% endif %}>
+      {% if errors.title %}<span id="title-error" class="field-error">{{ errors.title }}</span>{% endif %}
     </div>
+    <div class="form-field">
+      <label for="description">Išsamus klaidos aprašymas <span class="counter" id="description-counter" aria-live="polite"></span></label>
+      <textarea id="description" name="description" rows="10" required data-counter="description-counter"
+                maxlength="{{ description_max_length }}"
+                aria-describedby="description-hint{% if errors.description %} description-error{% endif %}"{% if errors.description %} aria-invalid="true"{% endif %}>{{ description }}</textarea>
+      {% if errors.description %}<span id="description-error" class="field-error">{{ errors.description }}</span>{% endif %}
+      <span id="description-hint" class="hint">Ką darėte, kas įvyko ir ko tikėjotės (iki {{ description_max_length }} simbolių).</span>
+    </div>
+    <button type="submit" class="large">{{ icon("send") }}Pateikti pranešimą</button>
+  </form>
+
+  <aside class="card tips" aria-labelledby="tips-heading">
+    <h2 id="tips-heading">Ką naudinga nurodyti</h2>
+    <ul>
+      <li>Veiksmų seką, po kurios klaida atsiranda.</li>
+      <li>Kas įvyko ir ko tikėjotės.</li>
+      <li>Klaidos pranešimo tekstą, jei jis buvo rodomas.</li>
+      <li>Naršyklę, įrenginį ar programos versiją.</li>
+      <li>Ar klaida kartojasi kiekvieną kartą.</li>
+    </ul>
+    {% if not session %}
+    <p class="muted small tips-note">Norite matyti savo pranešimų būsenas? <a href="/login">Prisijunkite</a> arba <a href="/register">užsiregistruokite</a>.</p>
     {% endif %}
-
-    <form method="post" action="/report">
-      <input type="hidden" name="form_csrf" value="{{ form_csrf }}">
-      <p>
-        <label for="title">Klaidos pavadinimas</label><br>
-        <input id="title" name="title" type="text" class="wide" required
-               maxlength="{{ title_max_length }}" value="{{ title }}"
-               {% if errors.title %}aria-invalid="true" aria-describedby="title-error"{% endif %}>
-        {% if errors.title %}<span id="title-error" class="field-error">{{ errors.title }}</span>{% endif %}
-      </p>
-      <p>
-        <label for="description">Išsamus klaidos aprašymas</label><br>
-        <span class="hint">Ką darėte, kas įvyko ir ko tikėjotės (iki {{ description_max_length }} simbolių).</span><br>
-        <textarea id="description" name="description" class="wide" rows="10" required
-                  maxlength="{{ description_max_length }}"
-                  {% if errors.description %}aria-invalid="true" aria-describedby="description-error"{% endif %}>{{ description }}</textarea>
-        {% if errors.description %}<span id="description-error" class="field-error">{{ errors.description }}</span>{% endif %}
-      </p>
-      <button type="submit">Pateikti pranešimą</button>
-    </form>
-
-    <p><a href="/">Į pradžią</a></p>
-  </main>
-</body>
-</html>
+  </aside>
+</div>
+{% endblock %}

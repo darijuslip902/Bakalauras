@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{# 6D: viešų puslapių (svečio) išdėstymas: viršutinė juosta + centruotas turinys. #}
+{% block body_class %}public{% endblock %}
+{% block body %}
+<header class="public-header">
+  <div class="public-header-inner">
+    <a class="brand" href="/"><span class="brand-mark">{{ icon("bug") }}</span><span class="brand-text">Klaidų valdymas</span></a>
+    <nav class="public-nav" aria-label="Pagrindinė navigacija">
+      <a class="nav-home" href="/"{% if public_active == "home" %} aria-current="page"{% endif %}>Pradžia</a>
+      <a href="/report"{% if public_active == "report" %} aria-current="page"{% endif %}>Pateikti klaidą</a>
+      {% if session %}
+      <a class="button secondary" href="{{ {'admin': '/dashboard', 'developer': '/developer/dashboard'}.get(session.role, '/my/reports') }}">Mano aplinka</a>
+      {% else %}
+      <a href="/login"{% if public_active == "login" %} aria-current="page"{% endif %}>Prisijungti</a>
+      <a class="button" href="/register">Registruotis</a>
+      {% endif %}
+    </nav>
+  </div>
+</header>
+<main id="main" class="public-main{% block main_class %}{% endblock %}">
+  {% block content %}{% endblock %}
+</main>
+<footer class="public-footer">Programinės įrangos klaidų automatinio klasifikavimo ir prioritizavimo sistema · bakalauro darbo prototipas</footer>
+{% endblock %}

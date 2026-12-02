@@ -1,12 +1,13 @@
-{# 6C: bendri vidiniai blokai – komentarai, veiksmų istorija, nepatikimumo įspėjimai. Jinja2 autoescape
-   apsaugo nuo HTML įterpimo (komentarų tekstas rodomas kaip tekstas). #}
+{# 6C/6D: bendri vidiniai blokai – komentarai, veiksmų istorija (laiko juosta), nepatikimumo įspėjimai.
+   Jinja2 autoescape apsaugo nuo HTML įterpimo (komentarų tekstas rodomas kaip tekstas). #}
+{% from "_icons.html" import icon %}
 
 {% macro unreliable_badge(report) -%}
-{% if report.category_unreliable %}<span class="badge state-pending" title="Modelio įvertis žemesnis už 0,40 arba lietuviško teksto apdorojimas nepatikimas">Nepatikima kategorija</span>{% endif %}
+{% if report.category_unreliable %}<span class="warn-chip" title="Modelio įvertis žemesnis už 0,40 arba lietuviško teksto apdorojimas nepatikimas">{{ icon("alert") }}Nepatikima kategorija</span>{% endif %}
 {%- endmacro %}
 
 {% macro field_warning(report, field) -%}
-{% if not report[field] and report["auto_" ~ field] and report["auto_" ~ field ~ "_review"] %} <span class="muted small" title="Automatinė prognozė pažymėta peržiūrai">(nepatikima)</span>{% endif %}
+{% if not report[field] and report["auto_" ~ field] and report["auto_" ~ field ~ "_review"] %} <span class="warn-text" title="Automatinė prognozė pažymėta peržiūrai">(nepatikima)</span>{% endif %}
 {%- endmacro %}
 
 {% macro history_value(action, value, status_labels, category_labels) -%}
@@ -15,40 +16,46 @@
 
 {% macro history_section(history, action_labels, status_labels, category_labels) %}
 <section class="card" aria-labelledby="history-heading">
-  <h2 id="history-heading">Veiksmų istorija</h2>
+  <div class="card-head"><h2 id="history-heading">Veiksmų istorija</h2><span class="muted small">{{ history|length }} įraš.</span></div>
   {% if history %}
-  <ol class="activity-log">
+  <ol class="timeline">
     {% for item in history %}
     <li>
-      <span class="muted small nowrap">{{ item.created_at|datetime }}</span>
-      <strong>{{ item.actor_username or "Sistema" }}</strong> – {{ action_labels.get(item.action, item.action) }}:
-      {{ history_value(item.action, item.old_value, status_labels, category_labels) }} &rarr; {{ history_value(item.action, item.new_value, status_labels, category_labels) }}
-      {% if item.note %}<div class="muted small">Paaiškinimas: {{ item.note }}</div>{% endif %}
+      <span class="timeline-dot {{ item.action }}" aria-hidden="true"></span>
+      <div class="timeline-head"><strong>{{ item.actor_username or "Sistema" }}</strong> · {{ action_labels.get(item.action, item.action) }}</div>
+      <div class="timeline-change">{{ history_value(item.action, item.old_value, status_labels, category_labels) }} <span aria-hidden="true">&rarr;</span><span class="visually-hidden">į</span> {{ history_value(item.action, item.new_value, status_labels, category_labels) }}</div>
+      {% if item.note %}<div class="timeline-note">Paaiškinimas: {{ item.note }}</div>{% endif %}
+      <time class="timeline-time" datetime="{{ item.created_at }}">{{ item.created_at|datetime }}</time>
     </li>
     {% endfor %}
   </ol>
-  {% else %}<p class="muted">Veiksmų dar nėra.</p>{% endif %}
+  {% else %}<p class="muted small">Veiksmų dar nėra.</p>{% endif %}
 </section>
 {% endmacro %}
 
 {% macro comments_section(comments, action, session, max_length, form) %}
 <section class="card" aria-labelledby="comments-heading">
-  <h2 id="comments-heading">Vidiniai komentarai</h2>
+  <div class="card-head"><h2 id="comments-heading">Vidiniai komentarai</h2><span class="muted small">{{ comments|length }}</span></div>
   <p class="muted small">Komentarus mato tik administratorius ir šios kategorijos programuotojai.</p>
   {% if comments %}
   <ul class="comments">
     {% for comment in comments %}
-    <li><div class="muted small"><strong>{{ comment.username or "—" }}</strong>, {{ comment.created_at|datetime }}</div>
-      <div class="comment-body">{{ comment.body }}</div></li>
+    <li class="comment">
+      <span class="avatar" aria-hidden="true">{{ (comment.username or "?")[:1] }}</span>
+      <div class="comment-bubble">
+        <div class="comment-meta"><strong>{{ comment.username or "—" }}</strong> <time datetime="{{ comment.created_at }}">{{ comment.created_at|datetime }}</time></div>
+        <div class="comment-body">{{ comment.body }}</div>
+      </div>
+    </li>
     {% endfor %}
   </ul>
-  {% else %}<p class="muted">Komentarų dar nėra.</p>{% endif %}
-  <form method="post" action="{{ action }}">
+  {% else %}<p class="muted small">Komentarų dar nėra.</p>{% endif %}
+  <form class="comment-form" method="post" action="{{ action }}">
     <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
-    <label for="comment-body">Naujas komentaras</label>
-    <textarea id="comment-body" name="body" rows="3" maxlength="{{ max_length }}" required>{{ form.get("body", "") }}</textarea>
-    <p class="muted small">Iki {{ max_length }} simbolių.</p>
-    <button type="submit">Pridėti komentarą</button>
+    <label for="comment-body">Naujas komentaras <span class="counter" id="comment-counter" aria-live="polite"></span></label>
+    <textarea id="comment-body" name="body" rows="3" maxlength="{{ max_length }}" required data-counter="comment-counter" aria-describedby="comment-hint">{{ form.get("body", "") }}</textarea>
+    <p class="hint" id="comment-hint">Iki {{ max_length }} simbolių. Komentaro vėliau redaguoti negalima.</p>
+    <button type="submit">{{ icon("message") }}Pridėti komentarą</button>
   </form>
 </section>
 {% endmacro %}

@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="lt">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block document_title %}{% block title %}{% endblock %} · Klaidų klasifikavimo ir prioritizavimo sistema{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', path='styles.css') }}">
+  <script src="{{ url_for('static', path='app.js') }}" defer></script>
+</head>
+<body class="{% block body_class %}{% endblock %}">
+  <a class="skip-link" href="#main">Pereiti prie turinio</a>
+  {% block body %}{% endblock %}
+</body>
+</html>

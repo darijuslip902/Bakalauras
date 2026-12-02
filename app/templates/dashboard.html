@@ -1,100 +1,77 @@
 {% extends "internal_base.html" %}
 {% import "_macros.html" as ui %}
-{% block title %}Klaidų sąrašas{% endblock %}
+{% import "_workflow.html" as wf %}
+{% set active = "dashboard" %}
+{% block title %}Klaidų valdymas{% endblock %}
 {% block content %}
-<h1>Klaidų pranešimai</h1>
-<p class="muted">Visi klientų pateikti pranešimai, įskaitant išspręstus. Kategoriją, prioritetą ir sudėtingumą automatiškai siūlo vietiniai ML modeliai (rodoma pilkesniu kursyvu, kol nepatvirtinta); programuotojo patvirtinta klasifikacija turi pirmenybę.</p>
+<div class="page-header">
+  <div>
+    <h1>Klaidų pranešimai</h1>
+    <p>Visi pateikti pranešimai, įskaitant išspręstus. Kursyvu – automatinė modelio prognozė, dar nepatvirtinta žmogaus; žmogaus nustatyta reikšmė turi pirmenybę.</p>
+  </div>
+</div>
 
-<ul class="routing-summary" aria-label="Paskirstymas pagal kategorijas">
-  {% for state, name in routing_labels.items() %}
-  <li><a href="/dashboard?routing={{ state }}"><span class="badge routing-{{ state }}">{{ name }}: {{ routing_summary[state] }}</span></a></li>
-  {% endfor %}
-</ul>
+<nav aria-label="Paskirstymas pagal kategorijas">
+  <ul class="segmented">
+    <li><a class="segment" href="/dashboard"{% if not filters.routing %} aria-current="true"{% endif %}>Visi</a></li>
+    {% for state, name in routing_labels.items() %}
+    <li><a class="segment routing-{{ state }}" href="/dashboard?routing={{ state }}"{% if filters.routing == state %} aria-current="true"{% endif %}><span class="dot" aria-hidden="true"></span>{{ name }}: {{ routing_summary[state] }}</a></li>
+    {% endfor %}
+  </ul>
+</nav>
 
 <form class="filters" method="get" action="/dashboard" role="search">
-  <div class="filter-field search">
-    <label for="q">Paieška</label>
-    <input id="q" name="q" type="search" value="{{ filters.search }}" placeholder="Pavadinimas arba aprašymas">
-  </div>
-  <div class="filter-field">
-    <label for="status">Būsena</label>
-    <select id="status" name="status">
-      <option value="">Visos</option>
-      {% for value, name in status_labels.items() %}
-      <option value="{{ value }}"{% if filters.status == value %} selected{% endif %}>{{ name }}</option>
-      {% endfor %}
-    </select>
-  </div>
-  {% for field, column, labels, all_text in [
-      ("category", "category_label", category_labels, "Visos"),
-      ("priority", "priority_label", priority_labels, "Visi"),
-      ("complexity", "complexity_label", complexity_labels, "Visi")] %}
-  <div class="filter-field">
-    <label for="{{ field }}">{{ {"category": "Kategorija", "priority": "Prioritetas", "complexity": "Sudėtingumas"}[field] }}</label>
-    <select id="{{ field }}" name="{{ field }}">
-      <option value="">{{ all_text }}</option>
-      <option value="{{ unset }}"{% if filters[column] == unset %} selected{% endif %}>Dar nenustatyta</option>
-      {% for value, name in labels.items() %}
-      <option value="{{ value }}"{% if filters[column] == value %} selected{% endif %}>{{ name }}</option>
-      {% endfor %}
-    </select>
-  </div>
-  {% endfor %}
-  <div class="filter-field">
-    <label for="routing">Paskirstymas</label>
-    <select id="routing" name="routing">
-      <option value="">Visi</option>
-      {% for value, name in routing_labels.items() %}
-      <option value="{{ value }}"{% if filters.routing == value %} selected{% endif %}>{{ name }}</option>
-      {% endfor %}
-    </select>
-  </div>
+  {{ ui.search_field(filters.search) }}
+  {{ ui.filter_select("status", "Būsena", status_labels, filters.status, "Visos") }}
+  {{ ui.filter_select("category", "Kategorija", category_labels, filters.category_label, "Visos", unset) }}
+  {{ ui.filter_select("priority", "Prioritetas", priority_labels, filters.priority_label, "Visi", unset) }}
+  {{ ui.filter_select("complexity", "Sudėtingumas", complexity_labels, filters.complexity_label, "Visi", unset) }}
+  {{ ui.filter_select("routing", "Paskirstymas", routing_labels, filters.routing, "Visi") }}
   <div class="filter-actions">
     <button type="submit">Filtruoti</button>
     {% if filters_active %}<a class="button secondary" href="/dashboard">Išvalyti</a>{% endif %}
   </div>
 </form>
 
-{% if invalid_filter %}
-<p class="error" role="alert">Neteisinga filtro reikšmė buvo ignoruota.</p>
-{% endif %}
+{% if invalid_filter %}{{ ui.alert("error", "Neteisinga filtro reikšmė buvo ignoruota.") }}{% endif %}
 
 <p class="result-count" role="status">Rasta pranešimų: <strong>{{ reports|length }}</strong></p>
 
 {% if reports %}
-<div class="table-wrap">
-  <table class="reports">
-    <thead>
-      <tr>
-        <th scope="col">ID</th>
-        <th scope="col">Pavadinimas</th>
-        <th scope="col">Būsena</th>
-        <th scope="col">Sukurta</th>
-        <th scope="col">Kategorija</th>
-        <th scope="col">Prioritetas</th>
-        <th scope="col">Sudėtingumas</th>
-        <th scope="col">Klasifikacija</th>
-        <th scope="col">Paskirstymas</th>
-      </tr>
-    </thead>
-    <tbody>
-      {% for report in reports %}
-      <tr>
-        <td data-label="ID">#{{ report.id }}</td>
-        <td data-label="Pavadinimas"><a href="/dashboard/reports/{{ report.id }}">{{ report.title }}</a></td>
-        <td data-label="Būsena">{{ ui.status_badge(report.status, status_labels) }}</td>
-        <td data-label="Sukurta" class="nowrap">{{ report.created_at|datetime }}</td>
-        <td data-label="Kategorija">{{ ui.shown_label(report.category_label, report.auto_category_label, category_labels) }}</td>
-        <td data-label="Prioritetas">{{ ui.shown_label(report.priority_label, report.auto_priority_label, priority_labels) }}</td>
-        <td data-label="Sudėtingumas">{{ ui.shown_label(report.complexity_label, report.auto_complexity_label, complexity_labels) }}</td>
-        <td data-label="Klasifikacija">{{ ui.classification_state(report) }}</td>
-        <td data-label="Paskirstymas">{{ ui.routing_badge(report, routing_labels, category_labels) }}</td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
+<div class="table-card">
+  <div class="table-wrap">
+    <table class="reports responsive">
+      <thead>
+        <tr>
+          <th scope="col">ID</th>
+          <th scope="col">Klaida</th>
+          <th scope="col">Būsena</th>
+          <th scope="col">Prioritetas</th>
+          <th scope="col">Kategorija</th>
+          <th scope="col">Sudėtingumas</th>
+          <th scope="col">Paskirstymas</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for report in reports %}
+        <tr>
+          <td data-label="ID" class="col-id">#{{ report.id }}</td>
+          <td data-label="Klaida" class="cell-title cell-primary">
+            <a href="/dashboard/reports/{{ report.id }}">{{ report.title }}</a>
+            <div class="cell-sub"><span class="nowrap">{{ report.created_at|datetime }}</span>{{ ui.classification_state(report) }}</div>
+          </td>
+          <td data-label="Būsena">{{ ui.status_badge(report.status, status_labels) }}</td>
+          <td data-label="Prioritetas">{{ ui.priority_badge(report.priority_label, report.auto_priority_label, priority_labels) }}{{ wf.field_warning(report, "priority_label") }}</td>
+          <td data-label="Kategorija"><div class="cell-stack">{{ ui.shown_label(report.category_label, report.auto_category_label, category_labels) }}{{ wf.unreliable_badge(report) }}</div></td>
+          <td data-label="Sudėtingumas">{{ ui.shown_label(report.complexity_label, report.auto_complexity_label, complexity_labels) }}{{ wf.field_warning(report, "complexity_label") }}</td>
+          <td data-label="Paskirstymas"><div class="cell-stack">{{ ui.routing_badge(report, routing_labels, category_labels) }}{% if report.assignee_username %}<span class="small">Atsakingas: <strong>{{ report.assignee_username }}</strong></span>{% endif %}</div></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
 </div>
 {% else %}
-<p class="empty">{% if filters_active %}Pagal pasirinktus filtrus pranešimų nerasta.{% else %}Pranešimų dar nėra.{% endif %}</p>
+{% if filters_active %}{{ ui.empty_state("Pagal pasirinktus filtrus pranešimų nerasta.", "Pakeiskite filtrus arba išvalykite juos.", "search") }}{% else %}{{ ui.empty_state("Pranešimų dar nėra.", "Pateikti pranešimai bus rodomi čia.") }}{% endif %}
 {% endif %}
 {% endblock %}

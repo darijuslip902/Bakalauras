@@ -1,14 +1,18 @@
 {% extends "internal_base.html" %}
 {% import "_macros.html" as ui %}
+{% from "_icons.html" import icon %}
+{% set active = "training" %}
 {% block title %}Mokymo duomenys{% endblock %}
 {% block content %}
 <div class="page-header">
-  <h1>Mokymo duomenys</h1>
-  <a class="button" href="/dashboard/training-data/next">Kitas nepažymėtas &rarr;</a>
+  <div>
+    <h1>Mokymo duomenys</h1>
+    <p>Iš GitHub importuoti issues, kuriuos žmogus rankiniu būdu žymi modelio mokymui. GitHub etiketės nelaikomos teisingomis žymomis. Klientų pranešimai čia nerodomi.</p>
+  </div>
+  <div class="page-actions"><a class="button" href="/dashboard/training-data/next">Kitas nepažymėtas {{ icon("arrow-right", "icon-sm") }}</a></div>
 </div>
-<p class="muted">Iš GitHub importuoti issues, kuriuos žmogus rankiniu būdu žymi modelio mokymui. GitHub etiketės nelaikomos teisingomis žymomis. Klientų pranešimai čia nerodomi.</p>
 
-{% if message %}<p class="success" role="status">{{ message }}</p>{% endif %}
+{{ ui.alert("success", message) }}
 
 <section class="stats" aria-label="Žymėjimo eiga">
   <div class="stat"><span class="stat-value">{{ stats.total }}</span><span class="stat-label">Iš viso importuota</span></div>
@@ -37,10 +41,7 @@
 </details>
 
 <form class="filters" method="get" action="/dashboard/training-data" role="search">
-  <div class="filter-field search">
-    <label for="q">Paieška</label>
-    <input id="q" name="q" type="search" value="{{ filters.search }}" placeholder="Pavadinimas arba aprašymas">
-  </div>
+  {{ ui.search_field(filters.search) }}
   <div class="filter-field">
     <label for="annotation">Žymėjimas</label>
     <select id="annotation" name="annotation">
@@ -90,15 +91,13 @@
   </div>
 </form>
 
-{% if invalid_filter %}
-<p class="error" role="alert">Neteisinga filtro reikšmė buvo ignoruota.</p>
-{% endif %}
+{% if invalid_filter %}{{ ui.alert("error", "Neteisinga filtro reikšmė buvo ignoruota.") }}{% endif %}
 
 <p class="result-count" role="status">Rasta įrašų: <strong>{{ page.total }}</strong>{% if page.pages > 1 %} · puslapis {{ page.page }} iš {{ page.pages }}{% endif %}</p>
 
 {% if issues %}
-<div class="table-wrap">
-  <table class="reports">
+<div class="table-card"><div class="table-wrap">
+  <table class="reports responsive">
     <thead>
       <tr>
         <th scope="col">Issue</th>
@@ -113,10 +112,10 @@
     <tbody>
       {% for issue, status in issues %}
       <tr>
-        <td data-label="Issue">#{{ issue.issue_number }}</td>
-        <td data-label="Pavadinimas"><a href="/dashboard/training-data/{{ issue.id }}">{{ issue.title }}</a>{% if issue.is_test_set %} <span class="badge test-set" title="Žmogaus testavimo rinkinys – nenaudojamas mokymui">Testas</span>{% endif %}{% if issue.is_pilot_set %} <span class="badge pilot-set" title="Bandomasis DI kokybės rinkinys – nenaudojamas galutiniam vertinimui">Bandomasis</span>{% endif %}</td>
+        <td data-label="Issue" class="col-id">#{{ issue.issue_number }}</td>
+        <td data-label="Pavadinimas" class="cell-title cell-primary"><a href="/dashboard/training-data/{{ issue.id }}">{{ issue.title }}</a>{% if issue.is_test_set %} <span class="badge test-set" title="Žmogaus testavimo rinkinys – nenaudojamas mokymui">Testas</span>{% endif %}{% if issue.is_pilot_set %} <span class="badge pilot-set" title="Bandomasis DI kokybės rinkinys – nenaudojamas galutiniam vertinimui">Bandomasis</span>{% endif %}</td>
         <td data-label="Repozitorija">{{ issue.repository_full_name }}</td>
-        <td data-label="Sukurta GitHub">{{ issue.github_created_at|datetime }}</td>
+        <td data-label="Sukurta GitHub" class="nowrap">{{ issue.github_created_at|datetime }}</td>
         <td data-label="Žymėjimas">{{ ui.annotation_badge(status, annotation_labels) }}</td>
         <td data-label="Mokymui">{{ ui.suitability_badge(issue.training_suitability, suitability_labels) }}</td>
         <td data-label="GitHub"><a href="{{ issue.html_url }}" target="_blank" rel="noopener noreferrer">Atidaryti</a></td>
@@ -124,7 +123,7 @@
       {% endfor %}
     </tbody>
   </table>
-</div>
+</div></div>
 
 {% if page.pages > 1 %}
 <nav class="pagination" aria-label="Puslapiai">
@@ -134,6 +133,6 @@
 </nav>
 {% endif %}
 {% else %}
-<p class="empty">{% if filters_active %}Pagal pasirinktus filtrus įrašų nerasta.{% else %}Importuotų GitHub issues dar nėra. Juos galima importuoti puslapyje <a href="/import">GitHub importas</a>.{% endif %}</p>
+{% if filters_active %}{{ ui.empty_state("Pagal pasirinktus filtrus įrašų nerasta.", "Pakeiskite filtrus arba išvalykite juos.", "search") }}{% else %}<div class="empty">{{ icon("database") }}<strong>Importuotų GitHub issues dar nėra.</strong>Juos galima importuoti puslapyje <a href="/import">GitHub importas</a>.</div>{% endif %}
 {% endif %}
 {% endblock %}

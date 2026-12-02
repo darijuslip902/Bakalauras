@@ -336,7 +336,8 @@ def test_developer_changes_category_and_report_moves_to_new_queue(site: RoutingS
         ("assignment_cleared", "api", "api", None, "Pakeista klaidos kategorija."),
     ]
     detail = db.get(f"/developer/reports/{report_id}").text
-    assert "Klaida susijusi su duomenų baze" in detail and "(nustatyta žmogaus)" in detail
+    # 6D: šaltinis rodomas žyma „nustatyta žmogaus“ (be skliaustų).
+    assert "Klaida susijusi su duomenų baze" in detail and ">nustatyta žmogaus</span>" in detail
 
 
 def test_developer_keeps_access_when_holding_both_specializations(site: RoutingSite) -> None:

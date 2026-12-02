@@ -1,18 +1,17 @@
-<!doctype html>
-<html lang="lt">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Pranešimas gautas</title>
-  <link rel="stylesheet" href="{{ url_for('static', path='styles.css') }}">
-</head>
-<body>
-  <main>
-    <h1>Pranešimas gautas</h1>
-    <p class="success" role="status">Ačiū! Jūsų klaidos pranešimas išsaugotas ir bus peržiūrėtas.</p>
-    <p><a href="/report">Pranešti apie kitą klaidą</a></p>
-    {% if session %}<p><a href="/my/reports">Mano pranešimai</a></p>{% endif %}
-    <p><a href="/">Į pradžią</a></p>
-  </main>
-</body>
-</html>
+{% extends "internal_base.html" if session else "public_base.html" %}
+{% from "_icons.html" import icon %}
+{% set active = "report" %}
+{% set public_active = "report" %}
+{% block title %}Pranešimas gautas{% endblock %}
+{% block content %}
+<div class="card result-card">
+  <div class="result-icon">{{ icon("check") }}</div>
+  <h1>Pranešimas gautas</h1>
+  <p class="success centered" role="status">Ačiū! Jūsų klaidos pranešimas išsaugotas ir bus peržiūrėtas.</p>
+  <p class="muted small">Sistema automatiškai nustatys kategoriją, prioritetą ir sudėtingumą, o klaida bus perduota atitinkamos srities programuotojams.</p>
+  <div class="form-actions">
+    <a class="button secondary" href="/report">Pranešti apie kitą klaidą</a>
+    {% if session %}<a class="button" href="/my/reports">Mano pranešimai</a>{% else %}<a class="button" href="/">Į pradžią</a>{% endif %}
+  </div>
+</div>
+{% endblock %}

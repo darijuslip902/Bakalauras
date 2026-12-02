@@ -1,41 +1,60 @@
-<!doctype html>
-<html lang="lt">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}{% endblock %} – vidinė aplinka</title>
-  <link rel="stylesheet" href="{{ url_for('static', path='styles.css') }}">
-</head>
-<body>
-  <header class="topbar">
-    <div class="topbar-inner">
-      {# Navigacija pagal rolę (6A, 6B). Tai tik patogumas: teisės tikrinamos serveryje. #}
-      {% set role_names = {"tester": "testuotojas", "developer": "programuotojas", "admin": "administratorius"} %}
-      <a class="brand" href="{{ {'admin': '/dashboard', 'developer': '/developer/dashboard'}.get(session.role, '/my/reports') }}">Klaidų valdymas</a>
-      <nav class="topnav" aria-label="Pagrindinė navigacija">
-        {% if session.role == "admin" %}
-        <a href="/dashboard"{% if active == "dashboard" %} aria-current="page"{% endif %}>Klaidų sąrašas</a>
-        <a href="/dashboard/training-data"{% if active == "training" %} aria-current="page"{% endif %}>Mokymo duomenys</a>
-        <a href="/import"{% if active == "import" %} aria-current="page"{% endif %}>GitHub importas</a>
-        <a href="/admin/users"{% if active == "users" %} aria-current="page"{% endif %}>Naudotojai</a>
-        <a href="/report">Vieša forma</a>
-        {% else %}
-        {% if session.role == "developer" %}
-        <a href="/developer/dashboard"{% if active == "developer" %} aria-current="page"{% endif %}>Darbo aplinka</a>
-        {% endif %}
-        <a href="/my/reports"{% if active == "my_reports" %} aria-current="page"{% endif %}>Mano pranešimai</a>
-        <a href="/report">Pranešti apie klaidą</a>
-        {% endif %}
-      </nav>
-      <form class="logout" method="post" action="/logout">
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{# Vidinė aplinka (6D): šoninė navigacija pagal rolę + viršutinė juosta. Navigacija – tik patogumas:
+   teisės visada tikrinamos serveryje (require_role, kategorijų SQL sąlyga). #}
+{% block body_class %}app{% endblock %}
+{% block body %}
+{% set role_names = {"tester": "Testuotojas", "developer": "Programuotojas", "admin": "Administratorius"} %}
+{% macro nav_link(href, key, label, icon_name) -%}
+<a class="nav-link" href="{{ href }}"{% if active == key %} aria-current="page"{% endif %}>{{ icon(icon_name) }}<span>{{ label }}</span></a>
+{%- endmacro %}
+<div class="app-shell">
+  <aside class="sidebar" id="sidebar" aria-label="Šoninė navigacija">
+    <div class="sidebar-brand">
+      <a class="brand" href="{{ {'admin': '/dashboard', 'developer': '/developer/dashboard'}.get(session.role, '/my/reports') }}"><span class="brand-mark">{{ icon("bug") }}</span><span class="brand-text">Klaidų valdymas</span></a>
+    </div>
+    <nav class="sidebar-nav" aria-label="Pagrindinė navigacija">
+      {% if session.role == "admin" %}
+      <div class="nav-section">
+        <p class="nav-section-title">Administravimas</p>
+        {{ nav_link("/dashboard", "dashboard", "Klaidų valdymas", "list") }}
+        {{ nav_link("/admin/users", "users", "Naudotojai", "users") }}
+        {{ nav_link("/import", "import", "GitHub importas", "download") }}
+        {{ nav_link("/dashboard/training-data", "training", "Mokymo duomenys", "database") }}
+      </div>
+      {% elif session.role == "developer" %}
+      <div class="nav-section">
+        <p class="nav-section-title">Darbas</p>
+        {{ nav_link("/developer/dashboard", "developer", "Darbo aplinka", "briefcase") }}
+      </div>
+      {% endif %}
+      <div class="nav-section">
+        <p class="nav-section-title">Pranešimai</p>
+        {{ nav_link("/report", "report", "Pateikti klaidą", "plus") }}
+        {{ nav_link("/my/reports", "my_reports", "Mano pranešimai", "inbox") }}
+      </div>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="user-card">
+        <span class="avatar" aria-hidden="true">{{ session.username[:1] }}</span>
+        <span class="user-meta"><span class="user-name" title="{{ session.username }}">{{ session.username }}</span><span class="user-role">{{ role_names.get(session.role, session.role) }}</span></span>
+      </div>
+      <form class="logout-form" method="post" action="/logout">
         <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
-        <span class="user" title="Prisijungęs naudotojas">{{ session.username }} <span class="muted small">({{ role_names.get(session.role, session.role) }})</span></span>
-        <button type="submit" class="secondary">Atsijungti</button>
+        <button type="submit" class="logout-button">{{ icon("logout") }}<span>Atsijungti</span></button>
       </form>
     </div>
-  </header>
-  <main class="wide">
-    {% block content %}{% endblock %}
-  </main>
-</body>
-</html>
+  </aside>
+  <div class="nav-backdrop" data-nav-close></div>
+  <div class="app-main">
+    <header class="topbar">
+      <button type="button" class="menu-button secondary" data-nav-toggle aria-controls="sidebar" aria-expanded="false" aria-label="Atidaryti meniu">{{ icon("menu") }}</button>
+      <p class="topbar-title">{% block topbar_title %}{{ self.title() }}{% endblock %}</p>
+      <div class="topbar-user"><span class="user-role-text">{{ role_names.get(session.role, session.role) }}</span><span class="avatar avatar-sm" aria-hidden="true">{{ session.username[:1] }}</span><span class="visually-hidden">Prisijungęs naudotojas: {{ session.username }}</span></div>
+    </header>
+    <main id="main" class="content">
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+</div>
+{% endblock %}

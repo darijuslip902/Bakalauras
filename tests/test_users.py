@@ -198,7 +198,8 @@ def test_tester_login_and_logout(site: Site) -> None:
 
     page = client.get("/my/reports")
     assert page.status_code == 200
-    assert "Mano pranešimai" in page.text and "tomas" in page.text and "testuotojas" in page.text
+    # 6D: rolė rodoma šoninėje navigacijoje didžiąja raide („Testuotojas“).
+    assert "Mano pranešimai" in page.text and "tomas" in page.text and "Testuotojas" in page.text
     assert "/dashboard/training-data" not in page.text and "GitHub importas" not in page.text
 
     token = csrf_token(client, "/my/reports")
@@ -304,7 +305,7 @@ def test_admin_keeps_access_to_existing_internal_pages(site: Site) -> None:
 
     for path in ("/dashboard", "/import", "/dashboard/training-data"):
         assert client.get(path).status_code == 200, path
-    assert "administratorius" in client.get("/dashboard").text
+    assert "Administratorius" in client.get("/dashboard").text  # 6D: rolė šoninėje navigacijoje
 
 
 def test_tester_sees_only_own_reports(site: Site) -> None:
