@@ -160,7 +160,7 @@ Visų limitų suma 40 161 (sąmoningai su atsarga: dalis etikečių turės maži
 
 **Priėmimas:** testai patvirtina limitų, `--counts`, atsarginės kopijos ir artimų dublikatų elgesį; testo įrašai niekada nepatenka į mokymą; esama DB ir anotacijos nekeičiamos. Rezultatų (kokybės pagerėjimo) neteigiama, kol nėra naujo mokymo.
 
-## 6 etapas – vienos organizacijos paskyros, paskirstymas ir UX (PATVIRTINTAS PLANAS; 6A–6C SUJUNGTI, 6D ĮGYVENDINTAS, 6E NEĮGYVENDINTAS)
+## 6 etapas – vienos organizacijos paskyros, paskirstymas ir UX (PATVIRTINTAS PLANAS; 6A–6D SUJUNGTI, 6E ĮGYVENDINTAS)
 
 Darbo vadovas pasiūlė išbaigti svetainę, registraciją / prisijungimą ir klaidų paskirstymą. Nuspręsta pradėti **vienos organizacijos** sprendimu. Multi-tenancy neįgyvendinti dabar; toks funkcionalumas būtų atskiras vėlesnis projektavimo etapas. 0–5D kodas išlieka kaip yra. Modelių atnaujinimas ir papildomas mokamas DI žymėjimas neplanuojami. Plačiau žr. ARCHITECTURE.md 13 skyrių.
 
@@ -186,17 +186,19 @@ Programuotojas iš savo kategorijos klaidų gali prisiimti konkrečią klaidą; 
 
 **Įgyvendinta (2026-11-29):** paskirstymas nebeblokuojamas dėl `needs_review` (žemas įvertis / nepatikimas vertimas tik įspėjimas; `other`, nėra kategorijos ar nepavykęs naujausias paleidimas – administratoriui); `assigned_user_id`, `bug_comments`, `bug_activity_log` (idempotentiška migracija); atominis prisiėmimas / atsisakymas, administratoriaus priskyrimas tik tinkamam programuotojui, būsena tik prisiimtai klaidai; programuotojo kategorijos keitimas su priežastimi (žmogaus kategorija, priskyrimas panaikinamas, prognozė ir kiti laukai nepaliečiami); vidiniai komentarai; chronologinė istorija; automatinis nebegaliojančių priskyrimų panaikinimas (išjungimas, rolė, specializacijos, administratoriaus kategorija, perklasifikavimas). Testai: `tests/test_workflow.py` (35); `tests/test_routing.py` pritaikyti 4 testai dėl sąmoningai pakeistos paskirstymo taisyklės ir prisiėmimo reikalavimo.
 
-### 6D – visų puslapių išbaigtas responsyvus dizainas (ĮGYVENDINTA šakoje `claude/phase-6d-ui-redesign`, laukia PR sujungimo)
+### 6D – visų puslapių išbaigtas responsyvus dizainas (ĮGYVENDINTA, PR #17 sujungtas į main)
 
 Vieninga navigacija pagal rolę, prisijungimas, registracija, vieša klaidos forma, mano klaidos, programuotojo ir administratoriaus darbo aplinkos; neperkrautas modernus dizainas, aiškus tekstas ir mobilioji versija. Tik FastAPI/Jinja2/CSS/šiek tiek JS, be React.
 
 **Įgyvendinta (2026-11-30):** `base.html` / `public_base.html` / `internal_base.html` (šoninė navigacija pagal rolę, viršutinė juosta, mobilusis meniu); CSS dizaino sistema su kintamaisiais; perdaryti visi puslapiai (pradinis, prisijungimas / registracija su slaptažodžio rodymu, `/report`, administratoriaus ir programuotojo sąrašai bei detalės dviem kolonomis, laiko juosta, naudotojų valdymas, mano pranešimai, importas, mokymo duomenys, klaidų puslapiai). Plati administratoriaus lentelė sutraukta iki 7 stulpelių; ≤760 px – kortelės. Logika, DB ir modeliai nepakeisti. Testai: pritaikyti 3 vizualinio teksto patikrinimai (rolės pavadinimas didžiąja raide, „nustatyta žmogaus“ žyma).
 
-### 6E – darbo apžvalgos ir patogumas (NEĮGYVENDINTA)
+### 6E – darbo apžvalgos ir patogumas (ĮGYVENDINTA šakoje `claude/phase-6e-final-functionality`, laukia PR sujungimo)
 
 Matomi tik autorizuoti skaičiai ir sąrašai, asmeninės apžvalgos, paieška / prioritetų rikiavimas / naujų klaidų indikatoriai. Atskiro modelių statistikos puslapio nereikalaujama.
 
-**Patvirtintas papildymas (2026-11-30):** 6E patvirtinti papildymai naudotojų puslapiui: serverio pusės paieška pagal vardą ir el. paštą, filtrai pagal rolę ir aktyvumą, puslapiavimas po 25 naudotojus, rikiavimas pagal registracijos datą.
+**Patvirtintas papildymas (2026-11-30):** naudotojų paieška pagal vardą ir el. paštą, filtrai pagal rolę ir aktyvumą, puslapiavimas po 25, rikiavimas pagal registracijos datą.
+
+**Įgyvendinta (2026-12-02):** programuotojo visos klasifikacijos patvirtinimas savo prisiimtai klaidai (bendras servisas su administratoriumi, atominė transakcija, priežastis keičiant kategoriją, perskirstymas); administratoriaus rodikliai, pasiskirstymas ir darbo krūvis; programuotojo rodikliai ir „Reikia dėmesio“; testuotojo skaičiai; klaidų sąrašų paieška pagal ID / tekstą, papildomi filtrai, rikiavimas ir puslapiavimas po 25; naudotojų paieška, filtrai, rikiavimas, puslapiavimas ir konteksto išsaugojimas; „Nauja (24 val.)“ indikatorius. DB schema nekeista. Testai: `tests/test_final_functionality.py` (35, įskaitant 1000 naudotojų / 1000 klaidų rinkinį); pritaikyti 3 esami testai (`_ids` skaito tik sąrašo lentelę, nes atsirado blokas „Reikia dėmesio“; programuotojo detalėse dabar yra jo klasifikacijos forma).
 
 ## 7 etapas – užbaigimas (NEPRADĖTA)
 **Tikslas:** kokybinė patikra, ne naujos funkcijos.

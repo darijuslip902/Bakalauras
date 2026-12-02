@@ -26,7 +26,7 @@
 
 {# Vienas klasifikacijos būsenos indikatorius eilutei. #}
 {% macro classification_state(report) -%}
-{% if report.category_label and report.complexity_label and report.priority_label %}<span class="badge state-confirmed">Patvirtinta</span>
+{% if (report.classification_confirmed if report.classification_confirmed is defined else (report.category_label and report.complexity_label and report.priority_label)) %}<span class="badge state-confirmed">Patvirtinta</span>
 {%- elif report.auto_category_label or report.auto_complexity_label or report.auto_priority_label or report.category_label or report.complexity_label or report.priority_label %}<span class="badge state-pending">Laukia patvirtinimo</span>
 {%- else %}<span class="badge state-none">Neklasifikuota</span>{% endif %}
 {%- endmacro %}
@@ -78,4 +78,59 @@
   <label for="q">Paieška</label>
   <div class="search-input">{{ icon("search") }}<input id="q" name="q" type="search" value="{{ value }}" placeholder="{{ placeholder }}"></div>
 </div>
+{%- endmacro %}
+
+{# --- 6E komponentai --------------------------------------------------------- #}
+
+{# „Neseniai pateikta“ – sukurta per paskutines 24 val. (ISO UTC eilučių palyginimas). #}
+{% macro recent_badge(report, cutoff) -%}
+{% if cutoff and report.created_at and report.created_at >= cutoff %}<span class="badge recent" title="Pateikta per paskutines 24 valandas">Nauja (24 val.)</span>{% endif %}
+{%- endmacro %}
+
+{% macro sort_select(current, labels, name="sort") -%}
+<div class="filter-field">
+  <label for="f-{{ name }}">Rikiavimas</label>
+  <select id="f-{{ name }}" name="{{ name }}">
+    {% for value, text in labels.items() %}
+    <option value="{{ value }}"{% if current == value %} selected{% endif %}>{{ text }}</option>
+    {% endfor %}
+  </select>
+</div>
+{%- endmacro %}
+
+{# Rezultatų skaičius + puslapių navigacija (filtrai ir rikiavimas išsaugomi URL). #}
+{% macro result_summary(page, noun="pranešimų") -%}
+<p class="result-count" role="status">Rasta {{ noun }}: <strong>{{ page.total }}</strong>{% if page.total %} <span class="muted">· rodoma {{ page.first_index }}–{{ page.last_index }}</span>{% endif %}</p>
+{%- endmacro %}
+
+{% macro pagination(page, pager) -%}
+{% if page.pages > 1 %}
+<nav class="pagination" aria-label="Puslapiai">
+  {% if pager.prev %}<a class="button secondary" href="{{ pager.prev }}" rel="prev">&larr; Ankstesnis</a>{% else %}<span class="button secondary is-disabled" aria-disabled="true">&larr; Ankstesnis</span>{% endif %}
+  <span class="page-indicator">Puslapis <strong>{{ page.page }}</strong> iš {{ page.pages }}</span>
+  {% if pager.next %}<a class="button secondary" href="{{ pager.next }}" rel="next">Kitas &rarr;</a>{% else %}<span class="button secondary is-disabled" aria-disabled="true">Kitas &rarr;</span>{% endif %}
+</nav>
+{% endif %}
+{%- endmacro %}
+
+{# Horizontalios juostos: reikšmės pagal nurodytą tvarką + „Nenustatyta“ (None) atskirai. #}
+{% macro bars(title, counts, labels, order, total, class_prefix="") -%}
+<section class="bar-chart" aria-label="{{ title }}">
+  <h3>{{ title }}</h3>
+  <ul>
+    {% for key in order %}{% set n = counts.get(key, 0) %}
+    <li>
+      <span class="bar-label">{{ labels.get(key, key) if key is not none else "Nenustatyta" }}</span>
+      <span class="bar-track" aria-hidden="true"><span class="bar-fill {{ class_prefix ~ key if key is not none else 'unset' }}" style="width: {{ (100 * n / total)|round(1) if total else 0 }}%"></span></span>
+      <span class="bar-value">{{ n }}</span>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{%- endmacro %}
+
+{% macro stat_tile(value, label, href=None, current=False) -%}
+{% if href %}<a class="stat stat-link{% if current %} highlight{% endif %}" href="{{ href }}"{% if current %} aria-current="true"{% endif %}>{% else %}<div class="stat">{% endif %}
+<span class="stat-value">{{ value }}</span><span class="stat-label">{{ label }}</span>
+{% if href %}</a>{% else %}</div>{% endif %}
 {%- endmacro %}

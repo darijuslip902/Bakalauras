@@ -14,8 +14,10 @@
 {{ ui.alert("success", message) }}
 {{ ui.alert("error", error) }}
 
-<section class="card" aria-labelledby="queues-heading">
-  <div class="card-head"><h2 id="queues-heading">Kategorijų eilės</h2><span class="muted small">Aktyvūs programuotojai pagal kategoriją</span></div>
+{% set uncovered = assignable|reject("in", queues|dictsort|selectattr(1)|map(attribute=0)|list)|list %}
+<details class="panel">
+  <summary>Kategorijų eilės <span class="muted small">{% if uncovered %}{{ uncovered|length }} kategor. be aktyvaus programuotojo{% else %}visos kategorijos turi programuotojų{% endif %}</span></summary>
+  <div class="panel-body">
   <dl class="queue-list">
     {% for label in assignable %}
     <div>
@@ -24,14 +26,25 @@
     </div>
     {% endfor %}
   </dl>
-</section>
+  </div>
+</details>
 
-{# 6E: čia bus serverio pusės paieška (vardas / el. paštas), filtrai (rolė, aktyvumas), rikiavimas ir puslapiavimas po 25. #}
-<div class="toolbar section-gap">
-  <h2 class="side-title flush">Paskyros</h2>
-  <span class="muted small">Iš viso: {{ users|length }}</span>
-</div>
+<form class="filters" method="get" action="/admin/users" role="search">
+  {{ ui.search_field(list_state.q, "Ieškoti pagal naudotojo vardą arba el. paštą") }}
+  {{ ui.filter_select("role", "Rolė", role_labels, list_state.role, "Visos rolės") }}
+  {{ ui.filter_select("active", "Paskyra", active_filters, list_state.active, "Visos paskyros") }}
+  {{ ui.sort_select(list_state.sort or "newest", user_sorts) }}
+  <div class="filter-actions">
+    <button type="submit">Ieškoti</button>
+    {% if filters_active %}<a class="button secondary" href="/admin/users">Išvalyti filtrus</a>{% endif %}
+  </div>
+</form>
+{% if invalid_filter %}{{ ui.alert("error", "Neteisinga filtro reikšmė buvo ignoruota.") }}{% endif %}
+{{ ui.result_summary(page, "naudotojų") }}
 
+{% if not users %}
+{{ ui.empty_state("Naudotojų nerasta.", "Pakeiskite paiešką ar filtrus.", "search") }}
+{% endif %}
 <ul class="user-list" aria-label="Naudotojų sąrašas">
   {% for user in users %}
   {% set own = user.id == session.user_id %}
@@ -56,6 +69,7 @@
         {% else %}
         <form method="post" action="/admin/users/{{ user.id }}/role">
           <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
+          <input type="hidden" name="return_query" value="{{ return_query }}">
           <label for="role-{{ user.id }}" class="visually-hidden">Rolė naudotojui {{ user.username }}</label>
           <div class="row">
             <select id="role-{{ user.id }}" name="role">
@@ -66,6 +80,7 @@
         </form>
         <form method="post" action="/admin/users/{{ user.id }}/active">
           <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
+          <input type="hidden" name="return_query" value="{{ return_query }}">
           <input type="hidden" name="active" value="{{ 0 if user.is_active else 1 }}">
           <button type="submit" class="{{ 'danger' if user.is_active else 'secondary' }}">{% if user.is_active %}Išjungti paskyrą{% else %}Aktyvuoti paskyrą{% endif %}</button>
         </form>
@@ -76,6 +91,7 @@
         {% if user.role == "developer" %}
         <form method="post" action="/admin/users/{{ user.id }}/categories">
           <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
+          <input type="hidden" name="return_query" value="{{ return_query }}">
           <fieldset class="checkbox-list">
             <legend class="side-title">Specializacijos</legend>
             {% for label in assignable %}
@@ -94,4 +110,5 @@
   </li>
   {% endfor %}
 </ul>
+{{ ui.pagination(page, pager) }}
 {% endblock %}

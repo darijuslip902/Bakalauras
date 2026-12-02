@@ -1,8 +1,8 @@
 # Sistemos architektūra
 
-## Dabartinė realizacija (6A–6C sujungtos, 6D šakoje) ir 6 etapo planas (2026-11-30)
+## Dabartinė realizacija (6A–6D sujungtos, 6E šakoje) ir 6 etapo planas (2026-12-02)
 
-0–5D etapai baigti, PR #11 sujungtas į main. Modelių versija `20261113-125330`. 6 etapo reikalavimai aptarti su darbo vadovu ir pasirinkta vienos organizacijos kryptis. 6A–6C sujungti į main (PR #14–#16). **6D įgyvendintas šakoje `claude/phase-6d-ui-redesign`** (žr. 13 skyrių „6D – įgyvendinta“); 6E dar neįgyvendintas. Statistikos puslapis nėra privalomas. P0 paliekamas, nors jo atpažinimas silpnas.
+0–5D etapai baigti, PR #11 sujungtas į main. Modelių versija `20261113-125330`. 6 etapo reikalavimai aptarti su darbo vadovu ir pasirinkta vienos organizacijos kryptis. 6A–6D sujungti į main (PR #14–#17). **6E įgyvendintas šakoje `claude/phase-6e-final-functionality`** (žr. 13 skyrių „6E – įgyvendinta“); 7 etapas nepradėtas. Statistikos puslapis nėra privalomas. P0 paliekamas, nors jo atpažinimas silpnas.
 
 - 40 024 importuoti GitHub įrašai; 23 884 sėkmingos DI anotacijos (19 412 tinkamų, 4 472 netinkamų).
 - 18 267 mokymo ir validacijos pavyzdžiai; 1 120 atrinktų testo įrašų, iš jų 901 tinkamas (visi 901 su DI etalonu); 30 pilotinių įrašų.
@@ -350,7 +350,7 @@ Nauja registracija sukuria **tik `tester` rolę**; `developer` ar `admin` teisė
 - **Maršrutai:** `POST /developer/reports/{id}/claim|unclaim|status|category|comments`, `POST /dashboard/reports/{id}/assignment|comments`; visi su sesijos CSRF, programuotojo – svetimai klaidai 404.
 - **Neįgyvendinta (vėlesni etapai):** komentarų redagavimas / trynimas, priedai, pranešimai, darbo krūvio balansavimas, automatinis individualus priskyrimas, 6D dizainas.
 
-### 6D – įgyvendinta (2026-11-30, šaka `claude/phase-6d-ui-redesign`)
+### 6D – įgyvendinta (2026-11-30, PR #17 sujungtas)
 
 Tik pateikimo sluoksnis: maršrutai, kontekstai, CSRF laukai, formų veiksmai, DB schema, modeliai ir paskirstymo taisyklės nepakeisti.
 
@@ -360,11 +360,18 @@ Tik pateikimo sluoksnis: maršrutai, kontekstai, CSRF laukai, formų veiksmai, D
 - **Detalės:** kairėje – aprašymas, komentarai, veiksmų istorija; dešinėje – būsena / paskirstymas / atsakingas su formomis, klasifikacija (žmogaus vs. modelio reikšmės, įspėjimai, patvirtinimo forma, techninė informacija `details` bloke), datos. Atsakingas programuotojas rodomas vieną kartą (6C pastaba ištaisyta).
 - **JS:** `app/static/app.js` – mobilusis meniu (`aria-expanded`, Esc), slaptažodžio rodymas, simbolių skaitiklis; be išorinių bibliotekų ir CDN.
 
-### 6E – patvirtinti papildymai (tik planas)
+### 6E – įgyvendinta (2026-12-02, šaka `claude/phase-6e-final-functionality`)
 
-6E patvirtinti papildymai naudotojų puslapiui: serverio pusės paieška pagal vardą ir el. paštą, filtrai pagal rolę ir aktyvumą, puslapiavimas po 25 naudotojus, rikiavimas pagal registracijos datą. Taip pat pagal rolę pritaikyti apžvalgų skaičiai ir saugūs filtrai. Naudotojų puslapio dizainas (`.toolbar` virš sąrašo) paruoštas šiems valdikliams.
+DB schema nekeista (naujų lentelių, stulpelių ar indeksų nėra).
 
-### 6E–7 (tik planas)
+- **Vienintelė efektyvios klasifikacijos ir paskirstymo apibrėžtis – `bug_report_service.routed_reports_sql()`** (CTE `q → r → s`): `auto_*` ir `auto_*_review`, `effective_category` (žmogaus, kitaip naujausio paleidimo `ok` prognozė), `routed_category` (= effective be `other`), `category_unreliable`, `classification_confirmed` (trys žmogaus žymos ir naujausias `classification_confirmations` įrašas joms lygus; be įrašų – pakanka trijų žymų), `routing_state`, `developer_count`, `priority_rank`, `assignee_username`. Ją naudoja sąrašai, bendri skaičiai, statistika, „Reikia dėmesio“, detalės ir POST.
+- **Užklausų sluoksnis:** `_report_conditions()` – bendros WHERE sąlygos (kategorijų sritis programuotojui, paieška pagal ID / tekstą, filtrai); `query_bug_reports()` – `COUNT(*)` ir `LIMIT/OFFSET` su tomis pačiomis sąlygomis; `SORTS` – leidžiamų `ORDER BY` išraiškų žodynas (naudotojo reikšmė neįterpiama). `app/services/pagination.py` – `Page`, `parse_page`, `page_url` (25 puslapyje, neteisingas → 1, per didelis → paskutinis).
+- **Statistika:** `admin_statistics`, `developer_statistics`, `attention_reports`, `developer_workload` (viena agreguota užklausa su `LEFT JOIN`, be N+1), `reporter_statistics`, `query_reporter_reports`.
+- **Klasifikacija:** `classification_service.confirm_classification_result()` – bendras administratoriui ir programuotojui; `BEGIN IMMEDIATE`, teisės (`developer_id` → kategorijų sritis + savo prisiimta), priežastis pakeitus kategoriją, `classification_confirmations` + `bug_activity_log`, priskyrimo panaikinimas pakeitus kategoriją (programuotojo), `release_invalid_assignments`. `confirm_classification()` grąžina `bool` (suderinamumas). Maršrutas `POST /developer/reports/{id}/classification`.
+- **Naudotojai:** `user_service.query_users()` (LIKE su `ESCAPE '\\'`, `USER_SORTS`), `categories_for_users()` (tik puslapio naudotojams), `category_queues()`. `/admin/users` POST formos siunčia paslėptą `return_query`, kuris iš naujo validuojamas ir naudojamas tik `/admin/users` URL sudaryti.
+- **Neįgyvendinta (sąmoningai):** perskaitymų sekimas, pranešimai, realaus laiko atnaujinimai, produktyvumo reitingai, atskiras modelių analitikos puslapis.
+
+### 7 (tik planas)
 
 6C: klaidos prisiėmimas / `assigned_user_id`, komentarai (`bug_comments`), audito istorija; senų klasifikacijos patvirtinimų niekada neperrašyti. 6D: vieningas responsyvus viešų ir vidinių puslapių dizainas, prieinami formų laukų pavadinimai ir kontrastas, be React/Node. 6E: pagal rolę pritaikyti dashboard skaičiai, saugūs filtrai, naudotojo paskyros nustatymai ir pranešimų indikatoriai; atskiro ML statistikos puslapio nereikalaujama. 7: galutiniai testai, saugumas, diegimo ir darbo dokumentacija.
 

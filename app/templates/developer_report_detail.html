@@ -73,21 +73,66 @@
     </section>
 
     <section class="card" aria-labelledby="classification-heading">
-      <h2 id="classification-heading" class="side-title">Klasifikacija</h2>
+      <div class="card-head">
+        <h2 id="classification-heading" class="side-title">Klasifikacija</h2>
+        <div class="badges">{{ ui.classification_state(report) }}</div>
+      </div>
       {% if report.category_unreliable %}
-      <div class="notice warning" role="status">{{ icon("alert") }}<div>Kategoriją nustatė modelis su žemu įverčiu arba nepatikimai apdorojęs lietuvišką tekstą. Jei ji neteisinga, pakeiskite ją žemiau.</div></div>
+      <div class="notice warning" role="status">{{ icon("alert") }}<div>Kategoriją nustatė modelis su žemu įverčiu arba nepatikimai apdorojęs lietuvišką tekstą. Patikrinkite ją ir, jei teisinga, patvirtinkite.</div></div>
       {% endif %}
       <dl class="props">
         <div class="prop"><dt>Kategorija</dt><dd>{{ ui.shown_label(report.category_label, report.auto_category_label, category_labels) }}<span class="source-tag">{% if report.category_label %}nustatyta žmogaus{% else %}prognozė{% endif %}</span></dd></div>
         <div class="prop"><dt>Prioritetas</dt><dd>{{ ui.shown_label(report.priority_label, report.auto_priority_label, priority_labels) }}{{ wf.field_warning(report, "priority_label") }}</dd></div>
         <div class="prop"><dt>Sudėtingumas</dt><dd>{{ ui.shown_label(report.complexity_label, report.auto_complexity_label, complexity_labels) }}{{ wf.field_warning(report, "complexity_label") }}</dd></div>
       </dl>
-      <p class="side-note">Kursyvu – automatinė prognozė. Prioritetą ir sudėtingumą tvirtina administratorius. Modelio įvertis negarantuoja, kad klasifikacija teisinga.</p>
+      {% if report.classification_confirmed and last_confirmation %}
+      <p class="side-note">Patvirtino: <strong>{{ last_confirmation.confirmed_by }}</strong>, {{ last_confirmation.confirmed_at|datetime }}.</p>
+      {% elif last_confirmation %}
+      <p class="side-note">Paskutinį kartą patvirtino {{ last_confirmation.confirmed_by }} ({{ last_confirmation.confirmed_at|datetime }}), bet vėliau reikšmės pakeistos – reikia patvirtinti iš naujo.</p>
+      {% else %}
+      <p class="side-note">Kursyvu – automatinė prognozė, dar nepatvirtinta žmogaus. Modelio įvertis negarantuoja, kad klasifikacija teisinga.</p>
+      {% endif %}
 
-      {% if free or mine %}
+      <details class="tech">
+        <summary>Originali automatinė prognozė</summary>
+        <dl class="props">
+          {% for field, title, labels in [("category_label", "Kategorija", category_labels), ("priority_label", "Prioritetas", priority_labels), ("complexity_label", "Sudėtingumas", complexity_labels)] %}
+          {% set p = predictions.get(field) %}
+          <div class="prop"><dt>{{ title }}</dt><dd>{% if p and p.status == "ok" %}<span class="label-value predicted">{{ labels.get(p.predicted_label, p.predicted_label) }}</span>{% if p.needs_review %} <span class="warn-text">(nepatikima)</span>{% endif %}{% else %}<span class="muted">Prognozės nėra</span>{% endif %}</dd></div>
+          {% endfor %}
+        </dl>
+        <p class="muted small">Prognozė nekeičiama ir lieka istorijai, net patvirtinus kitas reikšmes.</p>
+      </details>
+
+      {% if mine %}
+      <form class="side-form card-section" method="post" action="/developer/reports/{{ report.id }}/classification">
+        <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
+        <h3>Patvirtinti klasifikaciją</h3>
+        <p class="side-note">Pradinės reikšmės – dabartinės žmogaus nustatytos, o jei jų nėra – modelio prognozė.</p>
+        {% for field, title, labels in [("category_label", "Kategorija", category_labels), ("priority_label", "Prioritetas", priority_labels), ("complexity_label", "Sudėtingumas", complexity_labels)] %}
+        <div class="form-field">
+          <label for="c-{{ field }}">{{ title }}</label>
+          <select id="c-{{ field }}" name="{{ field }}" required{% if field_errors.get(field) %} aria-invalid="true" aria-describedby="c-{{ field }}-error"{% endif %}>
+            <option value=""{% if not classification_form.get(field) %} selected{% endif %} disabled>Pasirinkite…</option>
+            {% for value, name in labels.items() %}
+            <option value="{{ value }}"{% if classification_form.get(field) == value %} selected{% endif %}>{{ name }}</option>
+            {% endfor %}
+          </select>
+          {% if field_errors.get(field) %}<span class="field-error" id="c-{{ field }}-error">{{ field_errors[field] }}</span>{% endif %}
+        </div>
+        {% endfor %}
+        <div class="form-field">
+          <label for="c-reason">Kategorijos pakeitimo priežastis</label>
+          <input id="c-reason" name="reason" type="text" maxlength="{{ reason_max_length }}" value="{{ form.get('reason', '') }}" placeholder="Privaloma keičiant kategoriją" aria-describedby="c-reason-hint">
+          <span class="hint" id="c-reason-hint">Privaloma tik pakeitus kategoriją. Tada priskyrimas panaikinamas ir klaida perkeliama į naujos kategorijos eilę.</span>
+        </div>
+        <button type="submit" class="block">{{ icon("check") }}Patvirtinti klasifikaciją</button>
+      </form>
+      {% elif free %}
       <form class="side-form card-section" method="post" action="/developer/reports/{{ report.id }}/category">
         <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
         <h3>Keisti kategoriją</h3>
+        <p class="side-note">Visą klasifikaciją (ir prioritetą, sudėtingumą) galėsite patvirtinti prisiėmę klaidą.</p>
         <label for="new-category">Nauja kategorija</label>
         <select id="new-category" name="category_label" required>
           {% set current = form.get("category_label") or report.category_label or report.auto_category_label %}
@@ -97,7 +142,7 @@
         </select>
         <label for="reason">Pakeitimo priežastis</label>
         <input id="reason" name="reason" type="text" maxlength="{{ reason_max_length }}" required value="{{ form.get('reason', '') }}" placeholder="Pvz. klaida susijusi su duomenų baze" aria-describedby="reason-hint">
-        <p class="side-note" id="reason-hint">Pakeitus kategoriją, klaida perkeliama į naujos kategorijos eilę, o individualus priskyrimas panaikinamas. „Kita“ – perduodama administratoriui.</p>
+        <p class="side-note" id="reason-hint">Pakeitus kategoriją, klaida perkeliama į naujos kategorijos eilę. „Kita“ – perduodama administratoriui.</p>
         <button type="submit" class="secondary">Pakeisti kategoriją</button>
       </form>
       {% endif %}

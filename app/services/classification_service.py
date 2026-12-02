@@ -1,4 +1,4 @@
-"""Programuotojo klasifikacijos patvirtinimas / pataisymas (5C).
+"""Klasifikacijos patvirtinimas / pataisymas (5C; 6E – bendras administratoriui ir programuotojui).
 
 Galiojančios žmogaus žymos saugomos `bug_reports` stulpeliuose; kiekvienas realus pakeitimas
 papildomai įrašomas į `classification_confirmations` (kas, kada, ankstesnė reikšmė, tuo metu
@@ -6,11 +6,18 @@ buvusi ML prognozė). Automatinis klasifikavimas šių stulpelių niekada nekei�
 """
 
 import sqlite3
-from datetime import datetime, timezone
 
 from app import config
+from app.services.bug_report_service import _utc_now, get_routed_report
 from app.services.prediction_service import FIELDS, latest_predictions
-from app.services.workflow_service import log_activity, release_invalid_assignments
+from app.services.workflow_service import (
+    ReportNotFound,
+    WorkflowError,
+    log_activity,
+    release_invalid_assignments,
+    validate_category_change,
+    write_transaction,
+)
 
 ALLOWED = {
     "category_label": config.CATEGORY_LABELS,
@@ -37,33 +44,65 @@ def validate_classification(values: dict[str, str]) -> dict[str, str]:
     return errors
 
 
+# confirm_classification_result rezultatai
+UNCHANGED = "unchanged"
+CONFIRMED = "confirmed"
+CATEGORY_CHANGED = "category_changed"
+
+
 def confirm_classification(
     conn: sqlite3.Connection, report_id: int, values: dict[str, str], username: str,
-    actor_id: int | None = None,
+    actor_id: int | None = None, developer_id: int | None = None, reason: str = "",
 ) -> bool:
-    """Išsaugo patvirtintas žymas. False – reikšmės nepasikeitė (istorijos įrašas nekuriamas).
+    """Bendras administratoriaus ir programuotojo klasifikacijos patvirtinimas (5C, 6E).
 
-    Reikšmes būtina prieš tai patikrinti `validate_classification`; čia tikrinama dar kartą.
+    Grąžina False, jei klasifikacija jau patvirtinta tomis pačiomis reikšmėmis (istorija nekuriama),
+    kitaip True. Programuotojo atveju (`developer_id`) transakcijos viduje tikrinama, kad klaida jo
+    kategorijų eilėje ir jo prisiimta; pakeitus kategoriją reikalinga priežastis, o individualus
+    priskyrimas panaikinamas. Prognozės (`prediction_runs`) niekada nekeičiamos.
+    Daugiau informacijos apie rezultatą – `confirm_classification_result`.
     """
+    return UNCHANGED != (confirm_classification_result(
+        conn, report_id, values, username, actor_id=actor_id, developer_id=developer_id, reason=reason,
+    ))
+
+
+def confirm_classification_result(
+    conn: sqlite3.Connection, report_id: int, values: dict[str, str], username: str,
+    actor_id: int | None = None, developer_id: int | None = None, reason: str = "",
+) -> str:
     if validate_classification(values):
         raise ValueError("neleistinos klasifikacijos reikšmės")
     clean = {field: values[field].strip() for field in FIELDS}
-    row = conn.execute(
-        "SELECT category_label, complexity_label, priority_label FROM bug_reports WHERE id = ?",
-        (report_id,),
-    ).fetchone()
-    if row is None:
-        raise LookupError("pranešimas nerastas")
-    if all(row[field] == clean[field] for field in FIELDS):
-        return False
-    predicted = latest_predictions(conn, report_id)
-    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    reason = (reason or "").strip()
+    with write_transaction(conn):
+        # Teisės, dabartinė kategorija ir priskyrimas – jau užrakinus DB rašymui.
+        report = get_routed_report(conn, report_id, developer_id=developer_id)
+        if report is None:
+            if developer_id is not None:
+                raise ReportNotFound()
+            raise LookupError("pranešimas nerastas")
+        if developer_id is not None and report["assigned_user_id"] != developer_id:
+            if report["assigned_user_id"] is None:
+                raise WorkflowError("Klasifikaciją galima patvirtinti tik prisiėmus klaidą.", 409)
+            raise WorkflowError("Klaida priskirta kitam programuotojui – jos klasifikacijos keisti negalite.", 403)
+        unchanged = all(report[field] == clean[field] for field in FIELDS)
+        if unchanged and report["classification_confirmed"]:
+            return UNCHANGED
+        effective = report["category_label"] or report["auto_category_label"]
+        category_changed = clean["category_label"] != effective
+        if developer_id is not None and category_changed:
+            error = validate_category_change(clean["category_label"], reason)
+            if error:
+                raise WorkflowError(error, 400)
 
-    def predicted_value(field: str) -> str | None:
-        item = predicted.get(field)
-        return item["predicted_label"] if item is not None and item["status"] == "ok" else None
+        predicted = latest_predictions(conn, report_id)
 
-    with conn:
+        def predicted_value(field: str) -> str | None:
+            item = predicted.get(field)
+            return item["predicted_label"] if item is not None and item["status"] == "ok" else None
+
+        now = _utc_now()
         conn.execute(
             "UPDATE bug_reports SET category_label = ?, complexity_label = ?, priority_label = ?,"
             " updated_at = ? WHERE id = ?",
@@ -76,18 +115,20 @@ def confirm_classification(
             " predicted_category, predicted_complexity, predicted_priority)"
             " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (report_id, username, now, clean["category_label"], clean["complexity_label"],
-             clean["priority_label"], row["category_label"], row["complexity_label"],
-             row["priority_label"], predicted_value("category_label"),
+             clean["priority_label"], report["category_label"], report["complexity_label"],
+             report["priority_label"], predicted_value("category_label"),
              predicted_value("complexity_label"), predicted_value("priority_label")),
         )
-        # 6C: faktinis kategorijos pokytis (palyginus su anksčiau galiojusia – žmogaus arba modelio)
-        # registruojamas veiksmų istorijoje; nebetinkamas individualus priskyrimas panaikinamas.
-        effective = row["category_label"] or predicted_value("category_label")
-        if clean["category_label"] != effective:
-            log_activity(conn, report_id, actor_id, "category_changed", effective, clean["category_label"],
-                         "Administratorius patvirtino / pataisė klasifikaciją.")
-        release_invalid_assignments(conn, actor_id, "Administratorius pakeitė klaidos kategoriją.")
-    return True
+        if category_changed:
+            note = reason or "Administratorius patvirtino / pataisė klasifikaciją."
+            log_activity(conn, report_id, actor_id, "category_changed", effective, clean["category_label"], note, now=now)
+        if developer_id is not None and category_changed and report["assigned_user_id"] is not None:
+            # Kaip 6C: programuotojui pakeitus kategoriją, individualus priskyrimas visada panaikinamas.
+            conn.execute("UPDATE bug_reports SET assigned_user_id = NULL WHERE id = ?", (report_id,))
+            log_activity(conn, report_id, actor_id, "assignment_cleared", username, None,
+                         "Pakeista klaidos kategorija.", now=now)
+        release_invalid_assignments(conn, actor_id, "Pakeista klaidos kategorija.")
+    return CATEGORY_CHANGED if category_changed else CONFIRMED
 
 
 def confirmation_history(conn: sqlite3.Connection, report_id: int) -> list[sqlite3.Row]:
@@ -99,7 +140,9 @@ def confirmation_history(conn: sqlite3.Connection, report_id: int) -> list[sqlit
 
 
 def is_confirmed(report: sqlite3.Row) -> bool:
-    """Patvirtinta, kai nustatytos visos trys žymos."""
+    """Patvirtinta: jei eilutė turi `classification_confirmed` (6E CTE) – jis; kitaip visos trys žymos."""
+    if "classification_confirmed" in report.keys():
+        return bool(report["classification_confirmed"])
     return all(report[field] for field in FIELDS)
 
 
