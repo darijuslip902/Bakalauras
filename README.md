@@ -4,9 +4,9 @@ Internetinis prototipas: klientas arba testuotojas be paskyros pateikia klaidą,
 
 Technologijos: Python, FastAPI, Jinja2, HTML/CSS, SQLite, scikit-learn (TF-IDF + Logistic Regression), pytest. Claude API naudojamas tik atskirame mokymo duomenų žymėjimo CLI, ne svetainėje.
 
-## Dabartinė būklė (2026-11-30, 6D šakoje)
+## Dabartinė būklė (2026-12-02, 6E šakoje)
 
-0–5D etapai baigti, PR #11 sujungtas į main. Modelių versija `20261113-125330`. 6A (paskyros, rolės) ir 6B (specializacijos, naudotojų administravimas, paskirstymas pagal kategorijas) ir 6C (prisiėmimas, kategorijos keitimas, komentarai, istorija) sujungti į main (PR #14–#16). **6D (vientisas responsyvus dizainas) įgyvendintas šakoje `claude/phase-6d-ui-redesign`**; 6E dar neįgyvendintas. Statistikos puslapis neprivalomas. P0 paliekamas, nors jo atpažinimas silpnas.
+0–5D etapai baigti, PR #11 sujungtas į main. Modelių versija `20261113-125330`. 6A (paskyros, rolės) ir 6B (specializacijos, naudotojų administravimas, paskirstymas pagal kategorijas) ir 6C (prisiėmimas, kategorijos keitimas, komentarai, istorija) ir 6D (dizainas) sujungti į main (PR #14–#17). **6E (programuotojo klasifikacijos patvirtinimas, statistika, paieška, filtrai, puslapiavimas) įgyvendintas šakoje `claude/phase-6e-final-functionality`**; 7 etapas nepradėtas. Statistikos puslapis neprivalomas. P0 paliekamas, nors jo atpažinimas silpnas.
 
 - 40 024 importuoti GitHub įrašai; 23 884 sėkmingos DI anotacijos (19 412 tinkamų, 4 472 netinkamų).
 - 18 267 mokymo ir validacijos pavyzdžiai; 1 120 atrinktų testo įrašų, iš jų 901 tinkamas (visi 901 su DI etalonu); 30 pilotinių įrašų.
@@ -19,8 +19,8 @@ Technologijos: Python, FastAPI, Jinja2, HTML/CSS, SQLite, scikit-learn (TF-IDF +
 - **6A (sujungta į main):** DB naudotojų paskyros, vieša testuotojo registracija, saugus prisijungimas, rolės (`tester`, `developer`, `admin`) ir savo pranešimų peržiūra. Žr. skyrių „Naudotojų paskyros ir rolės (6A)“.
 - **6B (sujungta į main):** naudotojų valdymas `/admin/users`, programuotojų specializacijos (kategorijos), programuotojo darbo aplinka `/developer/dashboard` ir automatinis paskirstymas pagal kategoriją. Žr. skyrių „Programuotojai ir paskirstymas (6B)“.
 - **6C (įgyvendinta):** klaidos prisiėmimas, programuotojo kategorijos keitimas, vidiniai komentarai, veiksmų istorija. Žr. skyrių „Prisiėmimas, komentarai ir istorija (6C)“.
-- **6D (įgyvendinta):** vientisas responsyvus dizainas – šoninė navigacija pagal rolę, mobilusis meniu, dviejų kolonų klaidos detalės, spalvotos būsenų / prioritetų žymos. Žr. skyrių „Sąsajos dizainas (6D)“.
-- **6E (planas):** asmeninės darbo apžvalgos ir filtrai; 6E patvirtinti papildymai naudotojų puslapiui: serverio pusės paieška pagal vardą ir el. paštą, filtrai pagal rolę ir aktyvumą, puslapiavimas po 25 naudotojus, rikiavimas pagal registracijos datą. Multi-tenancy atidėtas; kol kas **vienai įmonei vienas diegimas**.
+- **6D (sujungta į main):** vientisas responsyvus dizainas – šoninė navigacija pagal rolę, mobilusis meniu, dviejų kolonų klaidos detalės, spalvotos būsenų / prioritetų žymos. Žr. skyrių „Sąsajos dizainas (6D)“.
+- **6E (įgyvendinta):** programuotojo klasifikacijos patvirtinimas, skydelių statistika ir darbo krūvis, klaidų ir naudotojų paieška / filtrai / rikiavimas / puslapiavimas, „Nauja (24 val.)“ indikatorius. Žr. skyrių „Darbo skydeliai, paieška ir klasifikacijos patvirtinimas (6E)“. Multi-tenancy atidėtas; kol kas **vienai įmonei vienas diegimas**.
 
 `.env` administratorius išlieka ir automatiškai perkeliamas į `users` lentelę (žr. toliau). Plačiau – [planuose](docs/IMPLEMENTATION_PLAN.md) ir [architektūroje](ARCHITECTURE.md).
 
@@ -105,6 +105,20 @@ Programa `.env` failą nuskaito pati paleidimo metu; jei kintamasis jau nustatyt
 Klaidą mato visi aktyvūs tos kategorijos programuotojai. Administratoriaus sąraše rodomi skaičiai ir filtras „Paskirstymas“: *Programuotojų eilėje*, *Nėra programuotojo* (kategorija be aktyvaus programuotojo), *Reikia administratoriaus peržiūros*. Patvirtinus ar pakeitus kategoriją, pakeitus specializacijas, rolę ar aktyvumą, matomumas pasikeičia iš karto (skaičiuojama kiekvienos užklausos metu, pranešimai nekopijuojami). Pakeitus programuotojo rolę į kitą, jo specializacijos pašalinamos.
 
 **Apsaugos:** visos teisės tikrinamos serveryje; svetimos kategorijos klaidos URL ar būsenos POST programuotojui grąžina 404; visos keičiančios formos turi CSRF žetoną; paskutinio aktyvaus administratoriaus rolės pakeisti ar paskyros išjungti negalima (ir per CLI); savo paskyros rolės / aktyvumo administratorius svetainėje nekeičia.
+
+## Darbo skydeliai, paieška ir klasifikacijos patvirtinimas (6E)
+
+**Programuotojo klasifikacijos patvirtinimas.** Programuotojas patvirtina arba koreguoja kategoriją, prioritetą ir sudėtingumą tik tos klaidos, kuri yra jo specializacijų eilėje **ir kurią jis pats prisiėmė** (neprisiimtai – lieka 6C kategorijos keitimas su priežastimi; kito programuotojo klaidai – 403, kitos kategorijos – 404). Formos pradinės reikšmės: žmogaus reikšmės, kitaip galiojanti modelio prognozė, kitaip reikia pasirinkti pačiam. Galima patvirtinti prognozę nieko nekeičiant, pakoreguoti bet kurį lauką arba patvirtinti nepatikimai pažymėtą, bet teisingą kategoriją (įspėjimas dingsta). Kategorija nepasikeitus – individualus priskyrimas išlieka. Pakeitus kategoriją – privaloma priežastis (5–500 simbolių), priskyrimas panaikinamas, klaida pereina į naujos kategorijos eilę (arba administratoriui, jei „Kita“ / nėra programuotojo), programuotojas grąžinamas į darbo aplinką. Viskas vykdoma vienoje `BEGIN IMMEDIATE` transakcijoje (teisės, kategorija ir priskyrimas tikrinami jos viduje); įrašoma į `classification_confirmations` (kas, kada, ankstesnės ir naujos reikšmės, tuometinė prognozė) ir `bug_activity_log`. Prognozės nekeičiamos; identiškas pakartotinis patvirtinimas istorijos nedubliuoja. **Patvirtinta** = visos trys žmogaus reikšmės ir naujausias patvirtinimo įrašas sutampa su jomis – po vėlesnio kategorijos koregavimo būsena vėl „Laukia patvirtinimo“.
+
+**Administratoriaus skydelis (`/dashboard`).** Paspaudžiami rodikliai: iš viso, naujos, taisomos, išspręstos, nepatvirtinta klasifikacija, reikia administratoriaus peržiūros. Suskleidžiamame bloke – pasiskirstymas pagal kategoriją (ta pati efektyvi kategorija kaip paskirstyme: žmogaus, kitaip naujausio sėkmingo paleidimo prognozė), prioritetą (žmogaus, kitaip modelio) ir būseną; nenustatytos reikšmės rodomos atskirai („Nenustatyta“). Darbo krūvis: aktyvūs programuotojai (ir be klaidų), specializacijos, šiuo metu priskirtos neišspręstos / iš jų taisomos / **šiuo metu priskirtos išspręstos** (tai ne visų laikų produktyvumas; perskyrus klaidą ji skaičiuojama naujam atsakingam). Rodoma 8, visi – per nuorodą. Reitingų nėra.
+
+**Programuotojo skydelis.** Rodikliai tik iš jo kategorijų eilių: visos, laisvos neišspręstos, mano aktyvios, mano išspręstos, mano su nepatvirtinta klasifikacija (kortelės pritaiko tą patį filtrą). „Reikia dėmesio“ – iki 5 neišspręstų: jam priskirtos P0/P1, laisvos P0/P1, kitos; tada prioritetas, seniausios, ID. Kitiems priskirtos nerodomos.
+
+**Testuotojas (`/my/reports`).** Tik savo pranešimų skaičiai (iš viso, naujos, taisomos, išspręstos), paieška pagal ID / pavadinimą, būsenos filtras, rikiavimas pagal datą, puslapiavimas. Svečio pranešimai paskyrai nepriskiriami.
+
+**Klaidų sąrašai.** Paieška pagal ID (`123` arba `#123`), pavadinimą ir aprašymą; filtrai: būsena (ir „Neišspręstos“), kategorija, prioritetas, sudėtingumas, klasifikacijos patvirtinimas, paskirstymas, priskyrimas (administratoriui – priskirtos / nepriskirtos; programuotojui – visos / nepriskirtos / mano). Rikiavimas: naujausios, seniausios, aukščiausias / žemiausias prioritetas (P0→P3, nenustatytas visada gale), neseniai atnaujintos; papildomas ID kriterijus. 25 įrašai puslapyje (`LIMIT` / `OFFSET`), bendras skaičius su tomis pačiomis sąlygomis, filtrai išsaugomi puslapių nuorodose, neteisingas puslapis → 1, per didelis → paskutinis. **„Nauja (24 val.)“** – klaida sukurta per paskutines 24 valandas (pagal `created_at`, UTC); perskaitymų sekimo nėra.
+
+**Naudotojai (`/admin/users`).** Serverio pusės paieška pagal vardą ir el. paštą (dalinė, tikslus atitikmuo taip pat randamas, didžiosios / mažosios raidės nesvarbios, `%` ir `_` ekranuojami), filtrai pagal rolę ir aktyvumą, rikiavimas (naujausiai / seniausiai užsiregistravę, vardas A–Z / Z–A; numatytasis – naujausi), 25 puslapyje DB lygiu. Po rolės / aktyvumo / specializacijų veiksmo grįžtama į tą patį paieškos, filtrų ir puslapio kontekstą; jei naudotojas nebeatitinka filtro, tai pasakoma pranešime. Kategorijų eilės – suskleidžiamame bloke.
 
 ## Sąsajos dizainas (6D)
 

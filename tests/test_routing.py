@@ -86,6 +86,13 @@ def site(tmp_path: Path) -> RoutingSite:
 
 
 def _ids(html: str, prefix: str = "/developer/reports/") -> set[int]:
+    """Klaidų ID pagrindinėje sąrašo lentelėje (6E: blokas „Reikia dėmesio“ tikrinamas atskirai)."""
+    tables = "".join(re.findall(r"<table.*?</table>", html, flags=re.S)) or html
+    return {int(value) for value in re.findall(re.escape(prefix) + r"(\d+)\"", tables)}
+
+
+def _page_ids(html: str, prefix: str = "/developer/reports/") -> set[int]:
+    """Visi puslapyje paminėti klaidų ID (lentelė, „Reikia dėmesio“ ir kt.)."""
     return {int(value) for value in re.findall(re.escape(prefix) + r"(\d+)\"", html)}
 
 
@@ -302,6 +309,7 @@ def test_developer_sees_only_reports_of_own_categories(site: RoutingSite) -> Non
     page = developer.get("/developer/dashboard").text
 
     assert _ids(page) == {ui_report, security_report}
+    assert backend_report not in _page_ids(page)  # nei sąraše, nei bloke „Reikia dėmesio“
     assert "Rasta pranešimų: <strong>2</strong>" in page
     assert "API klaida" not in page
     assert backend_report not in _ids(developer.get("/developer/dashboard?q=klaida").text)
@@ -370,7 +378,9 @@ def test_developer_can_change_status_of_own_category_report(site: RoutingSite) -
     assert invalid.status_code == 400 and "Neleistina būsena" in invalid.text
     detail = developer.get(response.headers["location"]).text
     assert "Būsena sėkmingai pakeista" in detail
-    assert "/classification" not in detail and "/classify" not in detail  # klasifikacija – administratoriui
+    # 6E: programuotojas tvirtina klasifikaciją tik per savo maršrutą; administratoriaus veiksmų nėra.
+    assert f"/dashboard/reports/{report_id}/classification" not in detail and "/classify" not in detail
+    assert f'action="/developer/reports/{report_id}/classification"' in detail
 
 
 DEVELOPER_ROUTES = [

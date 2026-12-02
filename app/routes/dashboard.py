@@ -18,9 +18,18 @@ from app.services.bug_report_service import (
     ReportFilters,
     get_bug_report,
     get_routed_report,
-    list_bug_reports,
+    query_bug_reports,
     routing_summary,
+    admin_statistics,
+    developer_workload,
+    ADMIN_ASSIGNMENT_FILTERS,
+    CLASSIFICATION_FILTERS,
+    OPEN,
+    SORT_LABELS,
 )
+from app.services.pagination import page_url
+from datetime import datetime, timedelta, timezone
+
 from app.services.classification_service import (
     confirm_classification,
     confirmation_history,
@@ -75,8 +84,30 @@ def format_datetime(value: str | None) -> str:
 templates.env.filters["datetime"] = format_datetime
 
 
+# Būsenos filtras: tikros būsenos + „Neišspręstos“ (new ir in_progress kartu, ne nauja būsena).
+STATUS_FILTERS = {OPEN: "Neišspręstos", **config.STATUS_LABELS}
+RECENT_HOURS = 24  # „Neseniai pateikta“ – sukurta per paskutines 24 valandas
+WORKLOAD_PREVIEW = 8
+
+
+def recent_cutoff() -> str:
+    """ISO UTC riba, palyginama su `created_at` eilute (tas pats formatas)."""
+    return (datetime.now(timezone.utc) - timedelta(hours=RECENT_HOURS)).isoformat(timespec="seconds")
+
+
+def pager(path: str, params: dict[str, object], page) -> dict[str, str | None]:
+    return {
+        "prev": page_url(path, params, page.page - 1) if page.page > 1 else None,
+        "next": page_url(path, params, page.page + 1) if page.page < page.pages else None,
+    }
+
+
 def base_context(session: Session, active: str) -> dict[str, object]:
     return {
+        "recent_cutoff": recent_cutoff(),
+        "status_filters": STATUS_FILTERS,
+        "sort_labels": SORT_LABELS,
+        "classification_filters": CLASSIFICATION_FILTERS,
         "session": session,
         "active": active,
         "status_labels": config.STATUS_LABELS,
@@ -104,35 +135,62 @@ def dashboard(
     priority: str = Query(""),
     complexity: str = Query(""),
     routing: str = Query(""),
+    classification: str = Query(""),
+    assignment: str = Query(""),
+    sort: str = Query(""),
+    page: str = Query("1"),
+    workload: str = Query(""),
     session: Session = Depends(require_admin),
     database_path: Path = Depends(get_database_path),
 ) -> HTMLResponse:
-    routing, routing_ok = _allowed(routing, ROUTING_STATES, allow_unset=False)
-    status, status_ok = _allowed(status, config.STATUS_LABELS, allow_unset=False)
-    category, category_ok = _allowed(category, config.CATEGORY_LABELS)
-    priority, priority_ok = _allowed(priority, config.PRIORITY_LABELS)
-    complexity, complexity_ok = _allowed(complexity, config.COMPLEXITY_LABELS)
+    checks = []
+
+    def allowed(value: str, labels: dict[str, str], allow_unset: bool = False) -> str:
+        value, ok = _allowed(value, labels, allow_unset=allow_unset)
+        checks.append(ok)
+        return value
+
     filters = ReportFilters(
         search=q.strip()[:SEARCH_MAX_LENGTH],
-        status=status,
-        category_label=category,
-        priority_label=priority,
-        complexity_label=complexity,
-        routing=routing,
+        status=allowed(status, STATUS_FILTERS),
+        category_label=allowed(category, config.CATEGORY_LABELS, True),
+        priority_label=allowed(priority, config.PRIORITY_LABELS, True),
+        complexity_label=allowed(complexity, config.COMPLEXITY_LABELS, True),
+        routing=allowed(routing, ROUTING_STATES),
+        assignment=allowed(assignment, ADMIN_ASSIGNMENT_FILTERS),
+        classification=allowed(classification, CLASSIFICATION_FILTERS),
     )
+    sort = allowed(sort, SORT_LABELS) or "newest"
+    params = {"q": filters.search, "status": filters.status, "category": filters.category_label,
+              "priority": filters.priority_label, "complexity": filters.complexity_label,
+              "routing": filters.routing, "assignment": filters.assignment,
+              "classification": filters.classification, "sort": "" if sort == "newest" else sort}
     with get_connection(database_path) as conn:
         init_db(conn)
-        reports = list_bug_reports(conn, filters)
+        result = query_bug_reports(conn, filters, page=page, sort=sort)
         summary = routing_summary(conn)
+        stats = admin_statistics(conn)
+        workers, workers_total = developer_workload(conn, None if workload == "all" else WORKLOAD_PREVIEW)
+        categories_by_user = {row["id"]: (row["categories"] or "").split(",") if row["categories"] else [] for row in workers}
 
     context = base_context(session, "dashboard")
     context.update(
-        reports=reports,
+        reports=result.items,
+        page=result,
+        pager=pager("/dashboard", params, result),
+        params=params,
+        sort=sort,
         filters=filters,
         unset=UNSET,
-        filters_active=any(vars(filters).values()),
-        invalid_filter=not (status_ok and category_ok and priority_ok and complexity_ok and routing_ok),
+        filters_active=any(vars(filters).values()) or sort != "newest",
+        invalid_filter=not all(checks),
         routing_summary=summary,
+        stats=stats,
+        workers=workers,
+        workers_total=workers_total,
+        worker_categories=categories_by_user,
+        workload_all=workload == "all",
+        assignment_filters=ADMIN_ASSIGNMENT_FILTERS,
     )
     return templates.TemplateResponse(request, "dashboard.html", context)
 
@@ -163,7 +221,7 @@ def _render_detail(
         assignees = eligible_assignees(conn, routing["routed_category"])
         predictions = latest_predictions(conn, report["id"])
         history = confirmation_history(conn, report["id"])
-        confirmed = is_confirmed(report)
+        confirmed = is_confirmed(routing)  # 6E: ir patvirtinimo aktualumas (CTE)
         if form is None:
             form = form_values(report, predictions)
     context = base_context(session, "dashboard")
@@ -251,11 +309,12 @@ def confirm_report_classification(
     category_label: str = Form(""),
     complexity_label: str = Form(""),
     priority_label: str = Form(""),
+    reason: str = Form(""),
     csrf_token: str = Form(""),
     session: Session = Depends(require_admin),
     database_path: Path = Depends(get_database_path),
 ) -> HTMLResponse | RedirectResponse:
-    """Programuotojas patvirtina arba pataiso klasifikaciją (serverio pusės validacija)."""
+    """Administratorius patvirtina arba pataiso klasifikaciją (serverio pusės validacija; priežastis neprivaloma)."""
     check_csrf(session, csrf_token)
     values = {"category_label": category_label.strip(), "complexity_label": complexity_label.strip(),
               "priority_label": priority_label.strip()}
@@ -270,7 +329,8 @@ def confirm_report_classification(
                 request, session, report, status_code=400, conn=conn, form=values,
                 field_errors=errors, error="Klasifikacija neišsaugota: pataisykite pažymėtus laukus.",
             )
-        changed = confirm_classification(conn, report_id, values, session.username, actor_id=session.user_id)
+        changed = confirm_classification(conn, report_id, values, session.username, actor_id=session.user_id,
+                                         reason=reason.strip()[:500])
     message = "confirmed" if changed else "confirm_unchanged"
     return RedirectResponse(f"/dashboard/reports/{report_id}?message={message}", status_code=303)
 

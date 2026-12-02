@@ -1,8 +1,8 @@
 # Claude Code taisyklės
 
-## Dabartinė būklė (2026-11-30, po 6C, 6D šakoje)
+## Dabartinė būklė (2026-12-02, po 6D, 6E šakoje)
 
-0–5D etapai baigti, PR #11 sujungtas į main. Modelių versija `20261113-125330`. 6 etapas patvirtintas kaip vienos organizacijos sąsajos / paskyrų / kategorijų darbai. 6A–6C sujungti į main (PR #14–#16); 6D įgyvendintas šakoje `claude/phase-6d-ui-redesign` (PR laukia sujungimo); 6E kodas dar neįgyvendintas; statistikos puslapis neprivalomas. P0 paliekamas, nors jo atpažinimas silpnas.
+0–5D etapai baigti, PR #11 sujungtas į main. Modelių versija `20261113-125330`. 6 etapas patvirtintas kaip vienos organizacijos sąsajos / paskyrų / kategorijų darbai. 6A–6D sujungti į main (PR #14–#17); 6E įgyvendintas šakoje `claude/phase-6e-final-functionality` (PR laukia sujungimo); 7 etapas nepradėtas; statistikos puslapis neprivalomas. P0 paliekamas, nors jo atpažinimas silpnas.
 
 - 40 024 importuoti GitHub įrašai; 23 884 sėkmingos DI anotacijos (19 412 tinkamų, 4 472 netinkamų).
 - 18 267 mokymo ir validacijos pavyzdžiai; 1 120 atrinktų testo įrašų, iš jų 901 tinkamas (visi 901 su DI etalonu); 30 pilotinių įrašų.
@@ -27,7 +27,7 @@ Jei dokumentai prieštarauja vienas kitam, nekurk naujų prielaidų: pažymėk p
 - Prognozė ir žmogaus pataisyta / patvirtinta žyma visada saugomos atskirai.
 - Vieši GitHub Issues naudojami atskirai mokymo duomenims; integracija nekeičia GitHub pusėje esančių issues.
 - Klientui nereikia paskyros ir jis negali peržiūrėti kitų pranešimų. Atsakingo programuotojo automatinis parinkimas neįtrauktas (6C: tik rankinis prisiėmimas / administratoriaus priskyrimas).
-- Įgyvendinimo etapus skaityti iš docs/IMPLEMENTATION_PLAN.md. 0–5D baigti; 6A sujungtas (naudotojų paskyros DB, registracija tik `tester`, `require_admin` esamiems vidiniams maršrutams, „Mano pranešimai“); 6B įgyvendintas (`developer_categories`, `/admin/users`, `/developer/dashboard`, paskirstymas pagal kategoriją SQL lygmeniu); 6C įgyvendintas (`workflow_service`: atominis prisiėmimas, programuotojo kategorijos keitimas, `bug_comments`, `bug_activity_log`; `needs_review` tik įspėjimas, ne paskirstymo blokas); 6D įgyvendintas (bendri šablonai `base` / `public_base` / `internal_base`, `_macros.html`, `_workflow.html`, CSS kintamieji, šoninė navigacija pagal rolę, responsyvumas); 6E atskiru PR (įskaitant naudotojų puslapio serverio pusės paiešką pagal vardą ir el. paštą, filtrus pagal rolę ir aktyvumą, puslapiavimą po 25 naudotojus ir rikiavimą pagal registracijos datą). Modelių statistikos puslapis neprivalomas. Nekeisti modelių ar DB atliekant vien dokumentacijos darbus.
+- Įgyvendinimo etapus skaityti iš docs/IMPLEMENTATION_PLAN.md. 0–5D baigti; 6A sujungtas (naudotojų paskyros DB, registracija tik `tester`, `require_admin` esamiems vidiniams maršrutams, „Mano pranešimai“); 6B įgyvendintas (`developer_categories`, `/admin/users`, `/developer/dashboard`, paskirstymas pagal kategoriją SQL lygmeniu); 6C įgyvendintas (`workflow_service`: atominis prisiėmimas, programuotojo kategorijos keitimas, `bug_comments`, `bug_activity_log`; `needs_review` tik įspėjimas, ne paskirstymo blokas); 6D įgyvendintas (bendri šablonai `base` / `public_base` / `internal_base`, `_macros.html`, `_workflow.html`, CSS kintamieji, šoninė navigacija pagal rolę, responsyvumas); 6E įgyvendintas (programuotojas patvirtina visą savo prisiimtos klaidos klasifikaciją per bendrą `classification_service`; statistika ir darbo krūvis agreguotomis užklausomis; klaidų ir naudotojų paieška / filtrai / rikiavimas / puslapiavimas po 25 per `query_bug_reports`, `query_users`, `pagination.py`; „Nauja (24 val.)“). 7 – tik galutinė patikra. Modelių statistikos puslapis neprivalomas. Nekeisti modelių ar DB atliekant vien dokumentacijos darbus.
 
 ## 6A architektūriniai reikalavimai (galioja ir toliau)
 

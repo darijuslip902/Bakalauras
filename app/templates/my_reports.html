@@ -13,6 +13,27 @@
 {% if session.role == "developer" %}
 <div class="notice" role="status">{{ icon("info") }}<div>Čia – tik jūsų pačių pateikti pranešimai. Jūsų kategorijų klaidos rodomos <a href="/developer/dashboard">darbo aplinkoje</a>.</div></div>
 {% endif %}
+<div class="stats compact" aria-label="Mano pranešimų skaičiai">
+  {{ ui.stat_tile(stats.total, "Iš viso pateikta", "/my/reports") }}
+  {{ ui.stat_tile(stats.new, "Naujos", "/my/reports?status=new", filters.status == "new") }}
+  {{ ui.stat_tile(stats.in_progress, "Taisomos", "/my/reports?status=in_progress", filters.status == "in_progress") }}
+  {{ ui.stat_tile(stats.resolved, "Išspręstos", "/my/reports?status=resolved", filters.status == "resolved") }}
+</div>
+
+{% if stats.total %}
+<form class="filters" method="get" action="/my/reports" role="search">
+  {{ ui.search_field(filters.search, "Numeris (#12) arba pavadinimas") }}
+  {{ ui.filter_select("status", "Būsena", status_labels, filters.status, "Visos") }}
+  {{ ui.sort_select(sort, {"newest": "Naujausios pirmiausia", "oldest": "Seniausios pirmiausia"}) }}
+  <div class="filter-actions">
+    <button type="submit">Filtruoti</button>
+    {% if filters_active %}<a class="button secondary" href="/my/reports">Išvalyti filtrus</a>{% endif %}
+  </div>
+</form>
+{% if invalid_filter %}{{ ui.alert("error", "Neteisinga filtro reikšmė buvo ignoruota.") }}{% endif %}
+{{ ui.result_summary(page) }}
+{% endif %}
+
 {% if reports %}
 <div class="table-card">
   <div class="table-wrap">
@@ -34,6 +55,9 @@
     </table>
   </div>
 </div>
+{{ ui.pagination(page, pager) }}
+{% elif stats.total %}
+{{ ui.empty_state("Pagal pasirinktus filtrus pranešimų nerasta.", "Pakeiskite filtrus arba išvalykite juos.", "search") }}
 {% else %}
 {{ ui.empty_state("Dar nepateikėte nė vieno pranešimo, kol buvote prisijungę.", "Pateikti pranešimai bus rodomi čia su jų būsenomis.") }}
 {% endif %}

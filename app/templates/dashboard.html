@@ -11,6 +11,52 @@
   </div>
 </div>
 
+{% set t = stats.totals %}
+<div class="stats compact" aria-label="Pagrindiniai rodikliai">
+  {{ ui.stat_tile(t.total, "Iš viso klaidų", "/dashboard") }}
+  {{ ui.stat_tile(t.new, "Naujos", "/dashboard?status=new", filters.status == "new") }}
+  {{ ui.stat_tile(t.in_progress, "Taisomos", "/dashboard?status=in_progress", filters.status == "in_progress") }}
+  {{ ui.stat_tile(t.resolved, "Išspręstos", "/dashboard?status=resolved", filters.status == "resolved") }}
+  {{ ui.stat_tile(t.unconfirmed, "Nepatvirtinta klasifikacija", "/dashboard?classification=unconfirmed", filters.classification == "unconfirmed") }}
+  {{ ui.stat_tile(t.review, "Reikia administratoriaus peržiūros", "/dashboard?routing=review", filters.routing == "review") }}
+</div>
+
+<details class="panel"{% if workload_all %} open{% endif %}>
+  <summary>Pasiskirstymas ir programuotojų darbo krūvis <span class="muted small">Kategorija – kaip paskirstyme; prioritetas – žmogaus, kitaip modelio</span></summary>
+  <div class="panel-body">
+    <div class="chart-grid">
+      {{ ui.bars("Pagal kategoriją", stats.by_category, category_labels, category_labels.keys()|list + [none], t.total) }}
+      {{ ui.bars("Pagal prioritetą", stats.by_priority, priority_labels, priority_labels.keys()|list + [none], t.total, "priority-") }}
+      {{ ui.bars("Pagal būseną", stats.by_status, status_labels, status_labels.keys()|list, t.total, "status-") }}
+    </div>
+    <div class="workload">
+      <h3>Dabartinis programuotojų darbo krūvis</h3>
+      <p class="muted small">Skaičiuojama pagal šiuo metu individualiai priskirtas klaidas. „Šiuo metu priskirtos išspręstos“ – ne visų laikų produktyvumas: perskyrus klaidą ji priskaičiuojama naujam atsakingam.</p>
+      {% if workers %}
+      <div class="table-card"><div class="table-wrap">
+        <table class="responsive">
+          <thead><tr><th scope="col">Programuotojas</th><th scope="col">Specializacijos</th><th scope="col" class="num">Neišspręstos</th><th scope="col" class="num">Iš jų taisomos</th><th scope="col" class="num">Šiuo metu priskirtos išspręstos</th></tr></thead>
+          <tbody>
+            {% for w in workers %}
+            <tr>
+              <td data-label="Programuotojas" class="cell-primary"><strong>{{ w.username }}</strong></td>
+              <td data-label="Specializacijos">{% for c in worker_categories[w.id] %}<span class="chip">{{ category_labels.get(c, c) }}</span>{% else %}<span class="muted">Nepriskirta</span>{% endfor %}</td>
+              <td data-label="Neišspręstos" class="num">{{ w.open_count }}</td>
+              <td data-label="Iš jų taisomos" class="num">{{ w.in_progress }}</td>
+              <td data-label="Priskirtos išspręstos" class="num">{{ w.resolved_now }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div></div>
+      {% if workers_total > workers|length %}<p class="small"><a href="/dashboard?workload=all">Rodyti visus programuotojus ({{ workers_total }})</a></p>{% endif %}
+      {% else %}
+      <p class="muted small">Aktyvių programuotojų nėra. Programuotojo rolę suteikite puslapyje <a href="/admin/users">Naudotojai</a>.</p>
+      {% endif %}
+    </div>
+  </div>
+</details>
+
 <nav aria-label="Paskirstymas pagal kategorijas">
   <ul class="segmented">
     <li><a class="segment" href="/dashboard"{% if not filters.routing %} aria-current="true"{% endif %}>Visi</a></li>
@@ -21,21 +67,24 @@
 </nav>
 
 <form class="filters" method="get" action="/dashboard" role="search">
-  {{ ui.search_field(filters.search) }}
-  {{ ui.filter_select("status", "Būsena", status_labels, filters.status, "Visos") }}
+  {{ ui.search_field(filters.search, "Numeris (#12), pavadinimas arba aprašymas") }}
+  {{ ui.filter_select("status", "Būsena", status_filters, filters.status, "Visos") }}
   {{ ui.filter_select("category", "Kategorija", category_labels, filters.category_label, "Visos", unset) }}
   {{ ui.filter_select("priority", "Prioritetas", priority_labels, filters.priority_label, "Visi", unset) }}
   {{ ui.filter_select("complexity", "Sudėtingumas", complexity_labels, filters.complexity_label, "Visi", unset) }}
   {{ ui.filter_select("routing", "Paskirstymas", routing_labels, filters.routing, "Visi") }}
+  {{ ui.filter_select("classification", "Klasifikacija", classification_filters, filters.classification, "Visos") }}
+  {{ ui.filter_select("assignment", "Priskyrimas", assignment_filters, filters.assignment, "Visos") }}
+  {{ ui.sort_select(sort, sort_labels) }}
   <div class="filter-actions">
     <button type="submit">Filtruoti</button>
-    {% if filters_active %}<a class="button secondary" href="/dashboard">Išvalyti</a>{% endif %}
+    {% if filters_active %}<a class="button secondary" href="/dashboard">Išvalyti filtrus</a>{% endif %}
   </div>
 </form>
 
 {% if invalid_filter %}{{ ui.alert("error", "Neteisinga filtro reikšmė buvo ignoruota.") }}{% endif %}
 
-<p class="result-count" role="status">Rasta pranešimų: <strong>{{ reports|length }}</strong></p>
+{{ ui.result_summary(page) }}
 
 {% if reports %}
 <div class="table-card">
@@ -58,7 +107,7 @@
           <td data-label="ID" class="col-id">#{{ report.id }}</td>
           <td data-label="Klaida" class="cell-title cell-primary">
             <a href="/dashboard/reports/{{ report.id }}">{{ report.title }}</a>
-            <div class="cell-sub"><span class="nowrap">{{ report.created_at|datetime }}</span>{{ ui.classification_state(report) }}</div>
+            <div class="cell-sub">{{ ui.recent_badge(report, recent_cutoff) }}<span class="nowrap">{{ report.created_at|datetime }}</span>{{ ui.classification_state(report) }}</div>
           </td>
           <td data-label="Būsena">{{ ui.status_badge(report.status, status_labels) }}</td>
           <td data-label="Prioritetas">{{ ui.priority_badge(report.priority_label, report.auto_priority_label, priority_labels) }}{{ wf.field_warning(report, "priority_label") }}</td>
@@ -71,6 +120,7 @@
     </table>
   </div>
 </div>
+{{ ui.pagination(page, pager) }}
 {% else %}
 {% if filters_active %}{{ ui.empty_state("Pagal pasirinktus filtrus pranešimų nerasta.", "Pakeiskite filtrus arba išvalykite juos.", "search") }}{% else %}{{ ui.empty_state("Pranešimų dar nėra.", "Pateikti pranešimai bus rodomi čia.") }}{% endif %}
 {% endif %}

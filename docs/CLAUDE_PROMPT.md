@@ -1,6 +1,6 @@
 # Claude Code darbo užklausos
 
-0–5D etapai baigti, PR #11 sujungtas į main. 6 etapas patvirtintas darbo vadovo aptarimu: viena organizacija, paskyros ir rolės (6A), kategorijų paskirstymas (6B), klaidų prisiėmimas (6C), išbaigtas dizainas (6D), apžvalgos (6E). 6A–6C sujungti į main (PR #14–#16), 6D įgyvendintas šakoje `claude/phase-6d-ui-redesign`; 6E kodu dar nepradėtas. Toliau pateikta aktuali užklausos forma, o ankstesnės užklausos išsaugotos kaip istorija.
+0–5D etapai baigti, PR #11 sujungtas į main. 6 etapas patvirtintas darbo vadovo aptarimu: viena organizacija, paskyros ir rolės (6A), kategorijų paskirstymas (6B), klaidų prisiėmimas (6C), išbaigtas dizainas (6D), apžvalgos (6E). 6A–6D sujungti į main (PR #14–#17), 6E įgyvendintas šakoje `claude/phase-6e-final-functionality`; 7 etapas nepradėtas. Toliau pateikta aktuali užklausos forma, o ankstesnės užklausos išsaugotos kaip istorija.
 
 ## Aktualus darbo principas
 
@@ -8,7 +8,7 @@ Dirbk tik pagal naują naudotojo užduotį. Perskaityk CLAUDE.md, ARCHITECTURE.m
 
 ## Nauja artimiausia užklausa
 
-Po 6D sujungimo – 6E: apžvalgos ir patogumas (žr. `docs/IMPLEMENTATION_PLAN.md` 6E), įskaitant 6E patvirtinti papildymai naudotojų puslapiui: serverio pusės paieška pagal vardą ir el. paštą, filtrai pagal rolę ir aktyvumą, puslapiavimas po 25 naudotojus, rikiavimas pagal registracijos datą. Naudoti 6D komponentus (`_macros.html`, `styles.css`) ir išsaugoti 6A–6C teisių tikrinimą.
+Po 6E sujungimo – 7: galutinė kokybės patikra, klaidų taisymas ir dokumentacijos užbaigimas (be naujo funkcionalumo). Išsaugoti 6A–6E teisių tikrinimą, vienintelę `routed_reports_sql` apibrėžtį ir `workflow_service` / `classification_service` transakcijas.
 
 Istoriškai: 6A – users, tik tester registracija, `.env` admin perėjimas, `reporter_user_id`, „Mano pranešimai“ (įgyvendinta). 6B – `developer_categories`, `/admin/users`, `/developer/dashboard`, paskirstymas pagal kategoriją (įgyvendinta). 6C – prisiėmimas, kategorijos keitimas, komentarai, veiksmų istorija; `needs_review` tik įspėjimas (įgyvendinta).
 

@@ -12,6 +12,7 @@ from datetime import datetime, timezone
 from enum import Enum
 
 from app import config
+from app.services.pagination import PAGE_SIZE, Page
 from app.services.workflow_service import release_invalid_assignments
 from app.auth import (
     MIN_PASSWORD_LENGTH,
@@ -74,6 +75,81 @@ def get_user_by_username(conn: sqlite3.Connection, username: str) -> User | None
 
 def list_users(conn: sqlite3.Connection) -> list[User]:
     return [_to_user(row) for row in conn.execute(f"SELECT {_USER_COLUMNS} FROM users ORDER BY id")]
+
+
+# --- 6E: naudotojų paieška, filtrai, rikiavimas ir puslapiavimas (DB lygiu) ----------
+
+USER_SORTS = {  # leidžiamos rikiavimo išraiškos; naudotojo reikšmė į SQL neįterpiama
+    "newest": ("Naujausiai užsiregistravę", "created_at DESC, id DESC"),
+    "oldest": ("Seniausiai užsiregistravę", "created_at ASC, id ASC"),
+    "name_asc": ("Vardas A–Z", "username COLLATE NOCASE ASC, id ASC"),
+    "name_desc": ("Vardas Z–A", "username COLLATE NOCASE DESC, id DESC"),
+}
+ACTIVE_FILTERS = {"active": "Aktyvios", "inactive": "Neaktyvios"}
+
+
+def _like_pattern(text: str) -> str:
+    """Dalinės paieškos šablonas: `%`, `_` ir `\\` ekranuojami (ESCAPE '\\')."""
+    escaped = text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    return f"%{escaped}%"
+
+
+def query_users(
+    conn: sqlite3.Connection, search: str = "", role: str = "", active: str = "", sort: str = "newest",
+    page: int | str = 1,
+) -> Page:
+    """Naudotojų puslapis (25) ir bendras skaičius su tomis pačiomis sąlygomis.
+
+    Paieška: dalinė (tikslus atitikmuo taip pat randamas) pagal vardą ir el. paštą; SQLite LIKE
+    ASCII raidėms nepaiso didžiųjų / mažųjų raidžių (vardai – tik ASCII, el. paštas saugomas mažosiomis).
+    """
+    conditions: list[str] = []
+    params: list[object] = []
+    search = search.strip()
+    if search:
+        pattern = _like_pattern(search.lower())
+        conditions.append("(username LIKE ? ESCAPE '\\' OR email LIKE ? ESCAPE '\\')")
+        params += [pattern, pattern]
+    if role in ROLES:
+        conditions.append("role = ?")
+        params.append(role)
+    if active in ACTIVE_FILTERS:
+        conditions.append("is_active = ?")
+        params.append(1 if active == "active" else 0)
+    where = (" WHERE " + " AND ".join(conditions)) if conditions else ""
+    total = conn.execute("SELECT COUNT(*) FROM users" + where, params).fetchone()[0]
+    result = Page.build(total, page)
+    order = USER_SORTS.get(sort, USER_SORTS["newest"])[1]
+    rows = conn.execute(
+        f"SELECT {_USER_COLUMNS} FROM users{where} ORDER BY {order} LIMIT ? OFFSET ?",
+        [*params, PAGE_SIZE, result.offset],
+    ).fetchall()
+    return result.with_items([_to_user(row) for row in rows])
+
+
+def categories_for_users(conn: sqlite3.Connection, user_ids: list[int]) -> dict[int, list[str]]:
+    """Tik nurodytų (vieno puslapio) naudotojų specializacijos – viena užklausa."""
+    if not user_ids:
+        return {}
+    marks = ",".join("?" for _ in user_ids)
+    result: dict[int, list[str]] = {}
+    for row in conn.execute(
+        f"SELECT user_id, category_label FROM developer_categories WHERE user_id IN ({marks})"
+        " ORDER BY category_label", user_ids,
+    ):
+        result.setdefault(row["user_id"], []).append(row["category_label"])
+    return result
+
+
+def category_queues(conn: sqlite3.Connection) -> dict[str, list[str]]:
+    """Kategorija -> aktyvių programuotojų vardai (agreguota, nepriklauso nuo naudotojų skaičiaus puslapyje)."""
+    queues: dict[str, list[str]] = {label: [] for label in ASSIGNABLE_CATEGORIES}
+    for row in conn.execute(
+        "SELECT dc.category_label, u.username FROM developer_categories dc JOIN users u ON u.id = dc.user_id"
+        " WHERE u.role = 'developer' AND u.is_active = 1 ORDER BY dc.category_label, u.username COLLATE NOCASE"
+    ):
+        queues.setdefault(row["category_label"], []).append(row["username"])
+    return queues
 
 
 # --- Registracija ------------------------------------------------------------

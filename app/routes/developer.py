@@ -14,15 +14,28 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from app import config
 from app.auth import Session, check_csrf, require_role
 from app.db import get_connection, get_database_path, init_db
-from app.routes.dashboard import SEARCH_MAX_LENGTH, _allowed, base_context, templates
+from app.routes.dashboard import STATUS_FILTERS, SEARCH_MAX_LENGTH, _allowed, base_context, pager, templates
 from app.services.bug_report_service import (
     ASSIGNMENT_FILTERS,
+    CLASSIFICATION_FILTERS,
+    SORT_LABELS,
     STATUSES,
     UNSET,
     ReportFilters,
+    attention_reports,
+    developer_statistics,
     get_routed_report,
-    list_bug_reports,
+    query_bug_reports,
 )
+from app.services.classification_service import (
+    CATEGORY_CHANGED,
+    UNCHANGED,
+    confirm_classification_result,
+    confirmation_history,
+    form_values,
+    validate_classification,
+)
+from app.services.prediction_service import latest_predictions
 from app.services.user_service import developer_categories
 from app.services.workflow_service import (
     ACTION_LABELS,
@@ -49,9 +62,12 @@ _MESSAGES = {
     "unclaimed": "Klaidos atsisakėte – ji grąžinta į kategorijos eilę.",
     "comment_added": "Komentaras pridėtas.",
     "category_unchanged": "Kategorija nepakeista: pasirinkta ta pati kategorija.",
+    "classification_confirmed": "Klasifikacija patvirtinta.",
+    "classification_unchanged": "Klasifikacija jau patvirtinta tomis pačiomis reikšmėmis.",
 }
 _DASHBOARD_MESSAGES = {
     "category_changed": "Kategorija pakeista – klaida perkelta į naujos kategorijos eilę.",
+    "classification_moved": "Klasifikacija patvirtinta, kategorija pakeista – klaida perkelta į naujos kategorijos eilę.",
 }
 
 
@@ -76,6 +92,9 @@ def developer_dashboard(
     priority: str = Query(""),
     complexity: str = Query(""),
     assignment: str = Query(""),
+    classification: str = Query(""),
+    sort: str = Query(""),
+    page: str = Query("1"),
     message: str = Query(""),
     session: Session = Depends(require_developer),
     database_path: Path = Depends(get_database_path),
@@ -84,39 +103,63 @@ def developer_dashboard(
         init_db(conn)
         categories = developer_categories(conn, session.user_id)
         own = {label: config.CATEGORY_LABELS[label] for label in categories}
-        status, status_ok = _allowed(status, config.STATUS_LABELS, allow_unset=False)
-        # Kategorijos filtras – tik savo kategorijos (eilėje esanti klaida visada turi kategoriją).
-        category, category_ok = _allowed(category, own, allow_unset=False)
-        priority, priority_ok = _allowed(priority, config.PRIORITY_LABELS)
-        complexity, complexity_ok = _allowed(complexity, config.COMPLEXITY_LABELS)
-        assignment, assignment_ok = _allowed(assignment, ASSIGNMENT_FILTERS, allow_unset=False)
+        checks = []
+
+        def allowed(value: str, labels: dict[str, str], allow_unset: bool = False) -> str:
+            value, ok = _allowed(value, labels, allow_unset=allow_unset)
+            checks.append(ok)
+            return value
+
         filters = ReportFilters(
-            search=q.strip()[:SEARCH_MAX_LENGTH], status=status, category_label=category,
-            priority_label=priority, complexity_label=complexity, assignment=assignment,
+            search=q.strip()[:SEARCH_MAX_LENGTH], status=allowed(status, STATUS_FILTERS),
+            # Kategorijos filtras – tik savo kategorijos (eilėje esanti klaida visada turi kategoriją).
+            category_label=allowed(category, own),
+            priority_label=allowed(priority, config.PRIORITY_LABELS, True),
+            complexity_label=allowed(complexity, config.COMPLEXITY_LABELS, True),
+            assignment=allowed(assignment, ASSIGNMENT_FILTERS),
+            classification=allowed(classification, CLASSIFICATION_FILTERS),
         )
-        reports = list_bug_reports(conn, filters, developer_id=session.user_id) if categories else []
+        sort = allowed(sort, SORT_LABELS) or "newest"
+        params = {"q": filters.search, "status": filters.status, "category": filters.category_label,
+                  "priority": filters.priority_label, "complexity": filters.complexity_label,
+                  "assignment": filters.assignment, "classification": filters.classification,
+                  "sort": "" if sort == "newest" else sort}
+        # Visi skaičiai ir sąrašai – su ta pačia kategorijų sąlyga (developer_id) kaip sąrašas.
+        result = query_bug_reports(conn, filters, page=page, sort=sort, developer_id=session.user_id)
+        stats = developer_statistics(conn, session.user_id)
+        attention = attention_reports(conn, session.user_id)
 
     context = _context(
-        session, categories, reports=reports, filters=filters, unset=UNSET,
-        filters_active=any(vars(filters).values()),
-        invalid_filter=not (status_ok and category_ok and priority_ok and complexity_ok and assignment_ok),
+        session, categories, reports=result.items, page=result, pager=pager("/developer/dashboard", params, result),
+        params=params, sort=sort, filters=filters, unset=UNSET, stats=stats, attention=attention,
+        filters_active=any(vars(filters).values()) or sort != "newest",
+        invalid_filter=not all(checks),
         message=_DASHBOARD_MESSAGES.get(message),
     )
     return templates.TemplateResponse(request, "developer_dashboard.html", context)
 
 
-def _render_detail(request, session, conn, report_id, message=None, error=None, status_code=200, form=None):
+def _render_detail(request, session, conn, report_id, message=None, error=None, status_code=200, form=None,
+                   field_errors=None):
     """Detalės tik jei klaida šio programuotojo eilėje; kitaip 404 (tas pats kaip neegzistuojančiai)."""
     categories = developer_categories(conn, session.user_id)
     report = get_routed_report(conn, report_id, developer_id=session.user_id)
+    predictions, confirmations, initial = {}, [], {}
     if report is None:
         status_code, comments, history = 404, [], []
     else:
         comments, history = list_comments(conn, report_id), activity_log(conn, report_id)
+        predictions = latest_predictions(conn, report_id)
+        confirmations = confirmation_history(conn, report_id)
+        initial = form_values(report, predictions)
     context = _context(
         session, categories, report=report, statuses=STATUSES, message=message, error=error,
         comments=comments, history=history, form=form or {},
         comment_max_length=COMMENT_MAX_LENGTH, reason_max_length=REASON_MAX_LENGTH,
+        predictions=predictions, confirmations=confirmations,
+        last_confirmation=confirmations[0] if confirmations else None,
+        classification_form={**initial, **{k: v for k, v in (form or {}).items() if k in initial}},
+        field_errors=field_errors or {},
     )
     return templates.TemplateResponse(request, "developer_report_detail.html", context, status_code=status_code)
 
@@ -239,3 +282,39 @@ def developer_add_comment(
         return _detail(report_id, "comment_added")
 
     return _run(request, session, database_path, report_id, action, form={"body": body})
+
+
+@router.post("/developer/reports/{report_id}/classification", response_model=None)
+def developer_confirm_classification(
+    request: Request,
+    report_id: int,
+    category_label: str = Form(""),
+    priority_label: str = Form(""),
+    complexity_label: str = Form(""),
+    reason: str = Form(""),
+    csrf_token: str = Form(""),
+    session: Session = Depends(require_developer),
+    database_path: Path = Depends(get_database_path),
+) -> HTMLResponse | RedirectResponse:
+    """6E: programuotojas patvirtina / koreguoja visą savo prisiimtos klaidos klasifikaciją.
+
+    Teisės (kategorija, priskyrimas) tikrinamos serviso transakcijos viduje; formos laukai
+    atsakingo ar kategorijų apribojimų nekeičia.
+    """
+    check_csrf(session, csrf_token)
+    values = {"category_label": category_label.strip(), "complexity_label": complexity_label.strip(),
+              "priority_label": priority_label.strip()}
+    form = {**values, "reason": reason}
+
+    def action(conn):
+        errors = validate_classification(values)
+        if errors:
+            return _render_detail(request, session, conn, report_id, status_code=400, form=form, field_errors=errors,
+                                  error="Klasifikacija neišsaugota: pataisykite pažymėtus laukus.")
+        result = confirm_classification_result(conn, report_id, values, session.username, actor_id=session.user_id,
+                                               developer_id=session.user_id, reason=reason)
+        if result == CATEGORY_CHANGED:
+            return RedirectResponse("/developer/dashboard?message=classification_moved", status_code=303)
+        return _detail(report_id, "classification_unchanged" if result == UNCHANGED else "classification_confirmed")
+
+    return _run(request, session, database_path, report_id, action, form=form)

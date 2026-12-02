@@ -440,7 +440,7 @@ input[type="radio"], input[type="checkbox"] { width: 16px; height: 16px; margin:
 
 /* Filtrų juosta */
 .filters {
-  display: grid; grid-template-columns: minmax(220px, 2fr) repeat(auto-fit, minmax(140px, 1fr));
+  display: grid; grid-template-columns: minmax(220px, 2fr) repeat(auto-fit, minmax(165px, 1fr));
   gap: var(--space-3); align-items: end; background: var(--surface); border: 1px solid var(--border);
   border-radius: var(--radius-lg); padding: var(--space-4); margin: 0 0 var(--space-4); box-shadow: var(--shadow-sm);
 }
@@ -631,4 +631,51 @@ details .table-wrap { margin-left: var(--space-4); margin-right: var(--space-4);
 
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
+}
+
+/* 6E: statistika, puslapiavimas, „Nauja“ indikatorius */
+.stats.compact { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); margin-bottom: var(--space-4); }
+.stats.compact .stat { padding: var(--space-3) var(--space-4); }
+.stats.compact .stat-value { font-size: var(--text-lg); }
+.stat-link { text-decoration: none; color: inherit; }
+.stat-link:hover { border-color: var(--accent-border); color: inherit; }
+.stat-link:hover .stat-label { color: var(--accent-hover); }
+.badge.recent { background: var(--accent-soft); color: var(--accent-hover); border-color: var(--accent-border); }
+.page-indicator { color: var(--text-muted); }
+.button.is-disabled { opacity: 0.5; pointer-events: none; box-shadow: none; }
+details.panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm); margin: 0 0 var(--space-4); }
+details.panel > summary { display: flex; justify-content: space-between; gap: var(--space-2); flex-wrap: wrap; }
+details.panel > .panel-body { margin: 0; padding: var(--space-4); }
+.chart-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: var(--space-5); }
+.bar-chart h3 { margin: 0 0 var(--space-2); font-size: var(--text-sm); color: var(--text-secondary); }
+.bar-chart ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.bar-chart li { display: grid; grid-template-columns: minmax(90px, 40%) 1fr 36px; gap: var(--space-2); align-items: center; font-size: var(--text-xs); }
+.bar-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-secondary); }
+.bar-track { height: 8px; background: var(--neutral-soft); border-radius: 999px; overflow: hidden; }
+.bar-fill { display: block; height: 100%; background: var(--accent); border-radius: 999px; min-width: 0; }
+.bar-fill.unset { background: #b6bfcb; }
+.bar-fill.priority-P0_critical { background: #d4382f; }
+.bar-fill.priority-P1_high { background: #e07a2f; }
+.bar-fill.priority-P2_medium { background: #e0ad2f; }
+.bar-fill.priority-P3_low { background: #8a96a6; }
+.bar-fill.status-new { background: #8a96a6; }
+.bar-fill.status-in_progress { background: var(--accent); }
+.bar-fill.status-resolved { background: #2f9d62; }
+.bar-value { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+.workload h3 { margin: var(--space-5) 0 var(--space-2); font-size: var(--text-sm); color: var(--text-secondary); }
+.workload table td, .workload table th { padding: 6px var(--space-3); }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+.attention { margin-bottom: var(--space-4); }
+.attention ol { list-style: none; margin: 0; padding: 0; }
+.attention li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--space-3); align-items: center;
+  padding: var(--space-2) 0; border-bottom: 1px solid var(--border); font-size: var(--text-sm); }
+.attention li:last-child { border-bottom: 0; }
+.attention li a { font-weight: 600; color: var(--text); text-decoration: none; overflow-wrap: anywhere; }
+.attention li a:hover { color: var(--accent); }
+.attention .badges { display: flex; gap: var(--space-1); flex-wrap: wrap; justify-content: flex-end; }
+@media (max-width: 760px) {
+  .attention li { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .attention .badges { justify-content: flex-start; }
+  .bar-chart li { grid-template-columns: minmax(80px, 38%) 1fr 32px; }
 }

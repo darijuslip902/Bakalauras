@@ -16,6 +16,29 @@
 {% if not my_categories %}
 <div class="notice warning" role="status">{{ icon("info") }}<div>Jums dar nepriskirta nė viena kategorija (specializacija), todėl klaidų sąrašas tuščias. Kreipkitės į administratorių, kad jis priskirtų kategorijas puslapyje „Naudotojai“.</div></div>
 {% else %}
+<div class="stats compact" aria-label="Mano rodikliai">
+  {{ ui.stat_tile(stats.total, "Mano kategorijų klaidos", "/developer/dashboard") }}
+  {{ ui.stat_tile(stats.free_open, "Laisvos neišspręstos", "/developer/dashboard?assignment=unassigned&status=open", filters.assignment == "unassigned" and filters.status == "open") }}
+  {{ ui.stat_tile(stats.mine_open, "Mano aktyvios", "/developer/dashboard?assignment=mine&status=open", filters.assignment == "mine" and filters.status == "open") }}
+  {{ ui.stat_tile(stats.mine_resolved, "Mano išspręstos", "/developer/dashboard?assignment=mine&status=resolved", filters.assignment == "mine" and filters.status == "resolved") }}
+  {{ ui.stat_tile(stats.mine_unconfirmed, "Mano – nepatvirtinta klasifikacija", "/developer/dashboard?assignment=mine&classification=unconfirmed", filters.assignment == "mine" and filters.classification == "unconfirmed") }}
+</div>
+
+<section class="card attention" aria-labelledby="attention-heading">
+  <div class="card-head"><h2 id="attention-heading">Reikia dėmesio</h2><span class="muted small">Jums priskirtos ir laisvos neišspręstos klaidos pagal prioritetą</span></div>
+  {% if attention %}
+  <ol>
+    {% for report in attention %}
+    <li>
+      <span class="col-id">#{{ report.id }}</span>
+      <a href="/developer/reports/{{ report.id }}">{{ report.title }}</a>
+      <span class="badges">{{ ui.priority_badge(report.priority_label, report.auto_priority_label, priority_labels) }}{{ ui.status_badge(report.status, status_labels) }}{% if report.assigned_user_id == session.user_id %}<span class="badge plain">Jūsų</span>{% else %}<span class="badge plain">Laisva</span>{% endif %}</span>
+    </li>
+    {% endfor %}
+  </ol>
+  {% else %}<p class="muted small">Neišspręstų jums priskirtų ar laisvų klaidų nėra.</p>{% endif %}
+</section>
+
 <nav aria-label="Priskyrimo filtras">
   <ul class="segmented">
     <li><a class="segment" href="/developer/dashboard"{% if not filters.assignment %} aria-current="true"{% endif %}>Visos mano kategorijų</a></li>
@@ -27,20 +50,22 @@
 
 <form class="filters" method="get" action="/developer/dashboard" role="search">
   {% if filters.assignment %}<input type="hidden" name="assignment" value="{{ filters.assignment }}">{% endif %}
-  {{ ui.search_field(filters.search) }}
-  {{ ui.filter_select("status", "Būsena", status_labels, filters.status, "Visos") }}
+  {{ ui.search_field(filters.search, "Numeris (#12), pavadinimas arba aprašymas") }}
+  {{ ui.filter_select("status", "Būsena", status_filters, filters.status, "Visos") }}
   {{ ui.filter_select("category", "Kategorija", my_category_labels, filters.category_label, "Visos mano") }}
   {{ ui.filter_select("priority", "Prioritetas", priority_labels, filters.priority_label, "Visi", unset) }}
   {{ ui.filter_select("complexity", "Sudėtingumas", complexity_labels, filters.complexity_label, "Visi", unset) }}
+  {{ ui.filter_select("classification", "Klasifikacija", classification_filters, filters.classification, "Visos") }}
+  {{ ui.sort_select(sort, sort_labels) }}
   <div class="filter-actions">
     <button type="submit">Filtruoti</button>
-    {% if filters_active %}<a class="button secondary" href="/developer/dashboard">Išvalyti</a>{% endif %}
+    {% if filters_active %}<a class="button secondary" href="/developer/dashboard">Išvalyti filtrus</a>{% endif %}
   </div>
 </form>
 
 {% if invalid_filter %}{{ ui.alert("error", "Neteisinga filtro reikšmė buvo ignoruota.") }}{% endif %}
 
-<p class="result-count" role="status">Rasta pranešimų: <strong>{{ reports|length }}</strong></p>
+{{ ui.result_summary(page) }}
 
 {% if reports %}
 <div class="table-card">
@@ -58,7 +83,7 @@
           <td data-label="ID" class="col-id">#{{ report.id }}</td>
           <td data-label="Klaida" class="cell-title cell-primary">
             <a href="/developer/reports/{{ report.id }}">{{ report.title }}</a>
-            <div class="cell-sub"><span class="nowrap">{{ report.created_at|datetime }}</span></div>
+            <div class="cell-sub">{{ ui.recent_badge(report, recent_cutoff) }}<span class="nowrap">{{ report.created_at|datetime }}</span>{{ ui.classification_state(report) }}</div>
           </td>
           <td data-label="Prioritetas">{{ ui.priority_badge(report.priority_label, report.auto_priority_label, priority_labels) }}{{ wf.field_warning(report, "priority_label") }}</td>
           <td data-label="Kategorija"><div class="cell-stack">{{ ui.shown_label(report.category_label, report.auto_category_label, category_labels) }}{{ wf.unreliable_badge(report) }}</div></td>
@@ -71,6 +96,7 @@
     </table>
   </div>
 </div>
+{{ ui.pagination(page, pager) }}
 {% else %}
 {% if filters_active %}{{ ui.empty_state("Pagal pasirinktus filtrus pranešimų nerasta.", "Pakeiskite filtrus arba išvalykite juos.", "search") }}{% else %}{{ ui.empty_state("Jūsų kategorijose pranešimų dar nėra.", "Naujos klaidos atsiras čia automatiškai.") }}{% endif %}
 {% endif %}
