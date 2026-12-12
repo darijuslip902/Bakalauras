@@ -4,10 +4,9 @@ Internetinis prototipas: klientas arba testuotojas be paskyros pateikia klaidą,
 
 Technologijos: Python, FastAPI, Jinja2, HTML/CSS, SQLite, scikit-learn (TF-IDF + Logistic Regression), pytest. Claude API naudojamas tik atskirame mokymo duomenų žymėjimo CLI, ne svetainėje.
 
-## Dabartinė būklė (2026-12-02, 6E šakoje)
+## Galutinė projekto būsena (2026-12-12)
 
-0–5D etapai baigti, PR #11 sujungtas į main. Modelių versija `20261113-125330`. 6A (paskyros, rolės) ir 6B (specializacijos, naudotojų administravimas, paskirstymas pagal kategorijas) ir 6C (prisiėmimas, kategorijos keitimas, komentarai, istorija) ir 6D (dizainas) sujungti į main (PR #14–#17). **6E (programuotojo klasifikacijos patvirtinimas, statistika, paieška, filtrai, puslapiavimas) įgyvendintas šakoje `claude/phase-6e-final-functionality`**; 7 etapas nepradėtas. Statistikos puslapis neprivalomas. P0 paliekamas, nors jo atpažinimas silpnas.
-
+Projektas užbaigtas kaip akademinis vienos organizacijos prototipas; 0–5D ir 6A–6E realizacija sujungta į `main` (paskutinis PR #18, 2026-12-02). Dėstytojas patvirtino esamą programą 2026-12-12. Naujos funkcijos neplanuojamos. Ankstesnės etapų / darbo šakų pastabos žemiau paliktos kaip kūrimo istorija, o ne dabartinė projekto būsena. Paskutinio funkcionalumo etapo ataskaitoje nurodyta `690 passed` (Claude aplinka); šio dokumentacijos pakeitimo metu automatinių testų nepaleista. Modelio versija `20261113-125330`; vertinimo rezultatai – sutapimas su DI sugeneruotomis etaloninėmis žymomis, ne nepriklausomas žmogaus įvertintas tikslumas.
 - 40 024 importuoti GitHub įrašai; 23 884 sėkmingos DI anotacijos (19 412 tinkamų, 4 472 netinkamų).
 - 18 267 mokymo ir validacijos pavyzdžiai; 1 120 atrinktų testo įrašų, iš jų 901 tinkamas (visi 901 su DI etalonu); 30 pilotinių įrašų.
 - 243 artimi testo dublikatai pašalinti iš mokymo. Bendra DI žymėjimo kaina 4,5948 USD.
@@ -18,9 +17,9 @@ Technologijos: Python, FastAPI, Jinja2, HTML/CSS, SQLite, scikit-learn (TF-IDF +
 
 - **6A (sujungta į main):** DB naudotojų paskyros, vieša testuotojo registracija, saugus prisijungimas, rolės (`tester`, `developer`, `admin`) ir savo pranešimų peržiūra. Žr. skyrių „Naudotojų paskyros ir rolės (6A)“.
 - **6B (sujungta į main):** naudotojų valdymas `/admin/users`, programuotojų specializacijos (kategorijos), programuotojo darbo aplinka `/developer/dashboard` ir automatinis paskirstymas pagal kategoriją. Žr. skyrių „Programuotojai ir paskirstymas (6B)“.
-- **6C (įgyvendinta):** klaidos prisiėmimas, programuotojo kategorijos keitimas, vidiniai komentarai, veiksmų istorija. Žr. skyrių „Prisiėmimas, komentarai ir istorija (6C)“.
+- **6C (sujungta į main):** klaidos prisiėmimas, programuotojo kategorijos keitimas, vidiniai komentarai, veiksmų istorija. Žr. skyrių „Prisiėmimas, komentarai ir istorija (6C)“.
 - **6D (sujungta į main):** vientisas responsyvus dizainas – šoninė navigacija pagal rolę, mobilusis meniu, dviejų kolonų klaidos detalės, spalvotos būsenų / prioritetų žymos. Žr. skyrių „Sąsajos dizainas (6D)“.
-- **6E (įgyvendinta):** programuotojo klasifikacijos patvirtinimas, skydelių statistika ir darbo krūvis, klaidų ir naudotojų paieška / filtrai / rikiavimas / puslapiavimas, „Nauja (24 val.)“ indikatorius. Žr. skyrių „Darbo skydeliai, paieška ir klasifikacijos patvirtinimas (6E)“. Multi-tenancy atidėtas; kol kas **vienai įmonei vienas diegimas**.
+- **6E (sujungta į main, PR #18):** programuotojo klasifikacijos patvirtinimas, skydelių statistika ir darbo krūvis, klaidų ir naudotojų paieška / filtrai / rikiavimas / puslapiavimas, „Nauja (24 val.)“ indikatorius. Žr. skyrių „Darbo skydeliai, paieška ir klasifikacijos patvirtinimas (6E)“. Multi-tenancy atidėtas; kol kas **vienai įmonei vienas diegimas**.
 
 `.env` administratorius išlieka ir automatiškai perkeliamas į `users` lentelę (žr. toliau). Plačiau – [planuose](docs/IMPLEMENTATION_PLAN.md) ir [architektūroje](ARCHITECTURE.md).
 
@@ -81,7 +80,7 @@ Programa `.env` failą nuskaito pati paleidimo metu; jei kintamasis jau nustatyt
 |---|---|
 | svečias (neprisijungęs) | Pateikti klaidą viešoje formoje `/report`; nieko kito nemato |
 | `tester` | Užsiregistruoti `/register`; pateikti klaidą; matyti **tik savo** pranešimus ir jų būsenas (`/my/reports`) |
-| `developer` | Darbo aplinka `/developer/dashboard`: **tik jam priskirtų kategorijų** klaidos, jų detalės ir būsenos keitimas; taip pat savo pranešimai ir vieša forma. Klasifikacijos netvirtina |
+| `developer` | `/developer/dashboard`: mato jam priskirtų kategorijų klaidas; gali prisiimti klaidą, keisti savo prisiimtos klaidos būseną ir patvirtinti / koreguoti kategoriją, prioritetą bei sudėtingumą; taip pat pateikia ir peržiūri savo pranešimus |
 | `admin` | Visa esama vidinė aplinka: `/dashboard` (visos klaidos ir paskirstymo indikatoriai), klaidų detalės ir valdymas, `/import`, `/dashboard/training-data`, naudotojų valdymas `/admin/users` |
 
 - **Registracija** visada sukuria `tester` paskyrą; bet koks `role` formos laukas ignoruojamas. Vardas (3–40 lotyniškų raidžių, skaičių, `. _ -`) ir el. paštas unikalūs nepriklausomai nuo raidžių dydžio; slaptažodis bent 10 simbolių, saugomas tik PBKDF2-SHA256 maiša. Vardas, sutampantis su `ADMIN_USERNAME`, rezervuotas.
@@ -350,12 +349,13 @@ python -m tools.pipeline --skip-import --test-size 1120 --test-new-since 2026-11
 
 Pateikus klaidą viešoje formoje (`/report`), svetainė išsaugo pranešimą ir iškart paleidžia tris vietinius modelius (`models/category_label.joblib`, `complexity_label.joblib`, `priority_label.joblib`, sukurti `python -m tools.train_models`). Kiekvieno lauko prognozė išsaugoma SQLite lentelėje `prediction_runs` (prognozuota reikšmė, modelio įvertis, ar rekomenduojama peržiūra, metodas, modelio versija, laikas). Žmogaus patvirtintos žymos (`bug_reports.category_label` ir kt.) **niekada neperrašomos**. Klientas mato tik patvirtinimą, o ne prognozes.
 
-Programuotojas po prisijungimo:
-- `/dashboard` – stulpeliuose „Kategorija“, „Prioritetas“, „Sudėtingumas“ rodoma patvirtinta žyma, o jos nesant – prognozė (pilkesniu kursyvu); stulpelis „Klasifikacija“ turi vieną būsenos žymą: „Patvirtinta“ (visos trys žymos nustatytos), „Laukia patvirtinimo“ arba „Neklasifikuota“. Filtrai veikia pagal rodomą reikšmę (patvirtinta turi pirmenybę);
-- `/dashboard/reports/{id}` – kortelė „Klasifikacija“: patvirtinta klasifikacija (kas ir kada patvirtino), automatinė prognozė, forma „Patvirtinti klasifikaciją“, patvirtinimų istorija. Modelio įverčiai pagrindiniame vaizde **nerodomi**; jie (su slenksčiais, metodu, modelio versija, teksto kalba) pasiekiami sutraukiamoje skiltyje „Techninė informacija apie prognozę“, kur yra ir mygtukas „Klasifikuoti iš naujo“ (nekeičia patvirtintų žymų).
+### Klasifikacijos peržiūra ir patvirtinimas (galutinė 6E realizacija)
 
-### Klasifikacijos patvirtinimas (5C)
-Prisijungęs programuotojas detalių puslapyje mato formą, užpildytą ML prognoze (jei jos nėra – tuščią). Gali patvirtinti visas tris reikšmes arba pakeisti bet kurią (kategorija: `ui`, `backend_api`, `database_data`, `security`, `performance`, `build_deployment`, `documentation`, `other`; sudėtingumas: `low`, `medium`, `high`; prioritetas: `P0_critical`, `P1_high`, `P2_medium`, `P3_low`). Mygtukas įrašo reikšmes į `bug_reports.category_label / complexity_label / priority_label`, o lentelėje `classification_confirmations` išsaugo, kas, kada, ankstesnes patvirtintas reikšmes ir tuo metu buvusią ML prognozę. Jau patvirtinus forma rodo patvirtintas, o ne naujausias ML reikšmes. Serveris tikrina prisijungimą, CSRF žetoną ir kad visos trys reikšmės yra leistinos (kitaip 400 ir klaidos žinutė); tos pačios reikšmės pakartotinai istorijos neprideda. Sistemoje yra viena vidinė paskyra, todėl „įgaliotas“ = prisijungęs. Automatinis klasifikavimas patvirtintų žymų niekada neperrašo.
+- **Administratorius:** puslapiuose `/dashboard` ir `/dashboard/reports/{id}` mato visas klaidas, automatinę prognozę bei žmogaus patvirtintas reikšmes; gali patvirtinti / koreguoti klasifikaciją ir klasifikuoti iš naujo. Pakartotinis automatinis klasifikavimas žmogaus žymų nekeičia.
+- **Programuotojas:** `/developer/dashboard` mato tik savo specializacijų klaidas. Visą klasifikaciją (kategoriją, prioritetą, sudėtingumą) gali patvirtinti / taisyti tik **savo prisiimtai** klaidai (`/developer/reports/{id}`); neprisiimtai klaidai gali pataisyti tik kategoriją su priežastimi. Svetimų kategorijų klaidos neprieinamos.
+- **Patvirtinimas:** forma užpildoma žmogaus reikšmėmis, o jei jų nėra – galiojančiomis modelio prognozėmis. Leidžiama patvirtinti nieko nekeičiant. Įrašai saugomi `classification_confirmations` ir veiksmų istorijoje. Pakeitus kategoriją programuotojui priskyrimas panaikinamas ir klaida perskirstoma; prioritetą / sudėtingumą pakeitus priskyrimas išlieka. Tas pats patvirtinimas be pakeitimų istorijos nedubliuoja.
+- **Klasifikacijos būsena „Patvirtinta“** remiasi žmogaus reikšmėmis ir aktualiu patvirtinimo įrašu; vėliau pakeitus kategoriją atitinkamai grąžinama „Laukia patvirtinimo“.
+- **Įverčiai ir modelio versija:** pasiekiami techninės informacijos bloke; modelio `predict_proba` reikšmė nėra kalibruota teisingumo tikimybė.
 
 ### Lietuviškas tekstas (5C)
 Modeliai mokyti anglų kalba, todėl prieš prognozę tekstas aptinkamas ir, jei lietuviškas, išverčiamas **vietiniu žodynu** (`app/services/lt_translation.py`: ~230 programinės įrangos terminų kamienų, frazės, be mašininio vertimo modelio). Anglų tekstas neverčiamas. DB originalus pavadinimas ir aprašymas nekeičiami; vertimas naudojamas tik modelio įvesčiai, o kalba ir būdas išsaugomi `prediction_runs.input_language / translation_method`. Papildomų paketų, atsisiuntimų ar papildomos atminties nereikia (veikia Windows). Pasirinkta žodynas, o ne vertimo modelis (pvz. Marian/NLLB – šimtai MB ir `torch`), nes projekto priklausomybių rinkinys liktų tas pats, o rezultatas deterministinis.
@@ -363,11 +363,11 @@ Modeliai mokyti anglų kalba, todėl prieš prognozę tekstas aptinkamas ir, jei
 
 Svarbu:
 - **Modelio įvertis nėra tikimybė ir negarantuoja tikslumo.** Tai didžiausia `predict_proba` reikšmė, kalibracija netikrinta. „Rekomenduojama peržiūra“ rodoma, kai įvertis žemesnis už lauko slenkstį (kategorija 0.40, sudėtingumas 0.60, prioritetas 0.60; `REVIEW_THRESHOLDS` faile `app/services/prediction_service.py`). Slenksčiai parinkti pagal 112 testo įrašų su Claude žymomis, todėl yra orientaciniai.
-- **Modelių kokybė** (testas, etalonas – Claude žymos, ne žmogaus): macro-F1 kategorija 0.49, sudėtingumas 0.61, prioritetas 0.59 (`models/training_report.md`). Prognozės yra rekomendacijos ir dažnai klysta, todėl jas turi peržiūrėti programuotojas. Prioriteto modelis neturi klasės `P0_critical` (per mažai pavyzdžių).
+- **Modelių kokybė** (testas, etalonas – Claude žymos, ne žmogaus): macro-F1 kategorija 0,6222, sudėtingumas 0,6914, prioritetas 0,4820 (`models/training_report.md`). Prognozės yra rekomendacijos ir dažnai klysta, todėl jas turi peržiūrėti programuotojas. Prioriteto modelio `P0_critical` klasė yra mokymo rinkinyje, bet galutiniame 901 įrašo DI etalono teste P0 F1 = 0 (tik 2 P0 pavyzdžiai).
 - **Jei modelių failų nėra arba jų nepavyksta įkelti** (pvz. kita scikit-learn versija), pranešimas vis tiek išsaugomas, o detalių puslapyje rodoma aiški priežastis ir komanda `python -m tools.train_models`. Svetainė veikia toliau.
 - Modelių katalogas keičiamas per `MODELS_DIR` (`.env`). Modelių failai įkeliami tik iš šio vietinio katalogo (joblib naudoja pickle – nenaudokite svetimų failų).
 
-Greita patikra: paleiskite `uvicorn app.main:app --reload`, atidarykite http://127.0.0.1:8000/report, pateikite klaidą (pvz. pavadinimas „Login button does nothing“, aprašymas anglų kalba), prisijunkite ir atidarykite `/dashboard` bei pranešimo detales.
+Greita patikra administratoriaus aplinkoje: paleiskite `uvicorn app.main:app --reload`, atidarykite http://127.0.0.1:8000/report, pateikite klaidą (pvz. pavadinimas „Login button does nothing“, aprašymas anglų kalba), prisijunkite ir atidarykite `/dashboard` bei pranešimo detales.
 
 ## Saugumas ir apribojimai
 
@@ -379,4 +379,13 @@ Greita patikra: paleiskite `uvicorn app.main:app --reload`, atidarykite http://1
 - Kategorijos, prioritetas ir sudėtingumas yra rekomendacijos, o ne automatiškai patvirtinti faktai.
 
 ## Apmokyti modeliai repozitorijoje
-`models/*.joblib` (modelio versija `20261110-143223`) ir `models/training_report.*` įkelti į Git, kad projektą būtų galima tęsti be ZIP failų. Failai priklauso nuo scikit-learn versijos; jei jų nepavyksta įkelti, permokykite: `python -m tools.train_models`. `joblib` naudoja pickle – nenaudokite svetimų modelių failų. SQLite duomenų bazė (`data/`) į Git **neįkeliama**.
+`models/*.joblib` (modelio versija `20261113-125330`) ir `models/training_report.*` įkelti į Git, kad projektą būtų galima tęsti be ZIP failų. Failai priklauso nuo scikit-learn versijos; jei jų nepavyksta įkelti, permokykite: `python -m tools.train_models`. `joblib` naudoja pickle – nenaudokite svetimų modelių failų. SQLite duomenų bazė (`data/`) į Git **neįkeliama**.
+
+## Galutinės versijos patikrinimas ir demonstravimas
+
+- **Gynimo scenarijus:** svečias pateikia klaidą → administratorius mato klasifikaciją / statistiką → pagal kategoriją klaida pasirodo programuotojo eilėje → programuotojas ją prisiima, patvirtina ar pataiso klasifikaciją, pakeičia būseną, parašo vidinį komentarą → administratoriaus ir programuotojo detalėse matoma veiksmų istorija; testuotojas mato tik savo pranešimų būsenas.
+- **Aplinka:** `python -m venv .venv`, `python -m pip install -r requirements.txt`, nukopijuoti `.env.example` į `.env`, sugeneruoti prisijungimo konfigūraciją su `python -m app.auth`; paleisti `python -m uvicorn app.main:app --reload`. Pirmąjį administratorių pagal poreikį sukurti `python -m tools.users bootstrap-admin`.
+- **Testai:** `python -m pytest`. Paskutinio 6E PR (#18) autoriaus ataskaitoje nurodyta `690 passed`; ši dokumentų užbaigimo šaka testų neperleidžia. Prieš gynimą rekomenduojama paleisti visą rinkinį savo kompiuteryje.
+- **Svarbu:** `data/` SQLite DB, `.env`, prieigos raktai ir virtuali aplinka neįtraukiami į Git. Vietinė DB kopijuojama atskirai; per `git pull` jos nepakeisti ar neištrinti. Naudokite tik patikimus `models/*.joblib` failus.
+- **Ribos:** akademinis prototipas vienai organizacijai, ne viešam produkciniam diegimui be papildomos saugumo ir našumo patikros. Registracijos spartos ribojimo, el. pašto slaptažodžio atkūrimo, kelių organizacijų bei realaus laiko pranešimų nėra.
+- **Vertinimo šaltinis:** [`models/training_report.md`](models/training_report.md) ir [`models/training_report.json`](models/training_report.json); rezultatai apskaičiuoti nuo DI žymų, ne nuo nepriklausomo žmogaus etalono.

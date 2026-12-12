@@ -2,10 +2,9 @@
 
 Laikytis etapų eilės. Vienoje Claude Code sesijoje įgyvendinti tik vieną etapą, paleisti su juo susijusius testus ir užrašyti faktinius rezultatus. Neperrašyti jau veikiančio 0 etapo karkaso.
 
-## Dabartinė būklė (2026-11-13, po 5D)
+## Galutinė projekto būklė (2026-12-12)
 
-0–5D etapai baigti, PR #11 sujungtas į main. Modelių versija `20261113-125330`. 6 etapas nepradėtas: laukiama darbo vadovo pastabų; statistikos puslapis nėra patvirtintas reikalavimas. P0 paliekamas, nors jo atpažinimas silpnas.
-
+Projektas užbaigtas kaip akademinis vienos organizacijos prototipas; 0–5D ir 6A–6E realizacija sujungta į `main` (paskutinis PR #18, 2026-12-02). Dėstytojas patvirtino esamą programą 2026-12-12. Naujos funkcijos neplanuojamos. Ankstesnės etapų / darbo šakų pastabos žemiau paliktos kaip kūrimo istorija, o ne dabartinė projekto būsena. Paskutinio funkcionalumo etapo ataskaitoje nurodyta `690 passed` (Claude aplinka); šio dokumentacijos pakeitimo metu automatinių testų nepaleista. Modelio versija `20261113-125330`; vertinimo rezultatai – sutapimas su DI sugeneruotomis etaloninėmis žymomis, ne nepriklausomas žmogaus įvertintas tikslumas.
 - 40 024 importuoti GitHub įrašai; 23 884 sėkmingos DI anotacijos (19 412 tinkamų, 4 472 netinkamų).
 - 18 267 mokymo ir validacijos pavyzdžiai; 1 120 atrinktų testo įrašų, iš jų 901 tinkamas (visi 901 su DI etalonu); 30 pilotinių įrašų.
 - 243 artimi testo dublikatai pašalinti iš mokymo. Bendra DI žymėjimo kaina 4,5948 USD.
@@ -160,7 +159,7 @@ Visų limitų suma 40 161 (sąmoningai su atsarga: dalis etikečių turės maži
 
 **Priėmimas:** testai patvirtina limitų, `--counts`, atsarginės kopijos ir artimų dublikatų elgesį; testo įrašai niekada nepatenka į mokymą; esama DB ir anotacijos nekeičiamos. Rezultatų (kokybės pagerėjimo) neteigiama, kol nėra naujo mokymo.
 
-## 6 etapas – vienos organizacijos paskyros, paskirstymas ir UX (PATVIRTINTAS PLANAS; 6A–6D SUJUNGTI, 6E ĮGYVENDINTAS)
+## 6 etapas – vienos organizacijos paskyros, paskirstymas ir UX (ĮGYVENDINTA, PR #14–#18)
 
 Darbo vadovas pasiūlė išbaigti svetainę, registraciją / prisijungimą ir klaidų paskirstymą. Nuspręsta pradėti **vienos organizacijos** sprendimu. Multi-tenancy neįgyvendinti dabar; toks funkcionalumas būtų atskiras vėlesnis projektavimo etapas. 0–5D kodas išlieka kaip yra. Modelių atnaujinimas ir papildomas mokamas DI žymėjimas neplanuojami. Plačiau žr. ARCHITECTURE.md 13 skyrių.
 
@@ -192,7 +191,7 @@ Vieninga navigacija pagal rolę, prisijungimas, registracija, vieša klaidos for
 
 **Įgyvendinta (2026-11-30):** `base.html` / `public_base.html` / `internal_base.html` (šoninė navigacija pagal rolę, viršutinė juosta, mobilusis meniu); CSS dizaino sistema su kintamaisiais; perdaryti visi puslapiai (pradinis, prisijungimas / registracija su slaptažodžio rodymu, `/report`, administratoriaus ir programuotojo sąrašai bei detalės dviem kolonomis, laiko juosta, naudotojų valdymas, mano pranešimai, importas, mokymo duomenys, klaidų puslapiai). Plati administratoriaus lentelė sutraukta iki 7 stulpelių; ≤760 px – kortelės. Logika, DB ir modeliai nepakeisti. Testai: pritaikyti 3 vizualinio teksto patikrinimai (rolės pavadinimas didžiąja raide, „nustatyta žmogaus“ žyma).
 
-### 6E – darbo apžvalgos ir patogumas (ĮGYVENDINTA šakoje `claude/phase-6e-final-functionality`, laukia PR sujungimo)
+### 6E – darbo apžvalgos ir patogumas (ĮGYVENDINTA, PR #18 sujungtas į main)
 
 Matomi tik autorizuoti skaičiai ir sąrašai, asmeninės apžvalgos, paieška / prioritetų rikiavimas / naujų klaidų indikatoriai. Atskiro modelių statistikos puslapio nereikalaujama.
 
@@ -200,8 +199,10 @@ Matomi tik autorizuoti skaičiai ir sąrašai, asmeninės apžvalgos, paieška /
 
 **Įgyvendinta (2026-12-02):** programuotojo visos klasifikacijos patvirtinimas savo prisiimtai klaidai (bendras servisas su administratoriumi, atominė transakcija, priežastis keičiant kategoriją, perskirstymas); administratoriaus rodikliai, pasiskirstymas ir darbo krūvis; programuotojo rodikliai ir „Reikia dėmesio“; testuotojo skaičiai; klaidų sąrašų paieška pagal ID / tekstą, papildomi filtrai, rikiavimas ir puslapiavimas po 25; naudotojų paieška, filtrai, rikiavimas, puslapiavimas ir konteksto išsaugojimas; „Nauja (24 val.)“ indikatorius. DB schema nekeista. Testai: `tests/test_final_functionality.py` (35, įskaitant 1000 naudotojų / 1000 klaidų rinkinį); pritaikyti 3 esami testai (`_ids` skaito tik sąrašo lentelę, nes atsirado blokas „Reikia dėmesio“; programuotojo detalėse dabar yra jo klasifikacijos forma).
 
-## 7 etapas – užbaigimas (NEPRADĖTA)
+## 7 etapas – kokybės patikros gairės (istorinis planas; naujų funkcijų neplanuojama)
 **Tikslas:** kokybinė patikra, ne naujos funkcijos.
+
+Galutinė dokumentacijos peržiūra: atlikta 2026-12-12; programa patvirtinta dėstytojo. Tai nėra pakartotinis nepriklausomas saugumo auditas ar naujas testų paleidimas. Toliau nurodytos rekomenduotos patikros prieš demonstravimą ar viešą diegimą.
 
 Darbai:
 - paleisti visą testų rinkinį ir taisyti realius defektus;
@@ -210,7 +211,7 @@ Darbai:
 - atnaujinti žinomų apribojimų sąrašą;
 - užfiksuoti tik realiai gautus testų ir modelio vertinimo rezultatus.
 
-Priėmimas: visi automatiniai testai praeina; dokumentai atitinka kodą; nėra išgalvotų rezultatų.
+Priėmimo kriterijai viešam diegimui: paleisti automatiniai testai, dokumentai atitinka kodą, nėra išgalvotų rezultatų. PR #18 autoriaus ataskaita: 690 testų praėjo; dokumentacijos šaka testų iš naujo nevykdė.
 
 ## Bendros taisyklės
 - Vienu metu įgyvendinti tik nurodytą etapą.

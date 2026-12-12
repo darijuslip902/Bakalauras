@@ -1,8 +1,8 @@
 # Modelio vertinimo planas bakalauro darbui
 
-## Dabartinė būklė (2026-11-13, po 5D)
+## Modelių vertinimo rezultatai (galutinė prototipo versija, 2026-12-12)
 
-0–5D etapai baigti, PR #11 sujungtas į main. Modelių versija `20261113-125330`. 6 etapas nepradėtas: laukiama darbo vadovo pastabų; statistikos puslapis nėra patvirtintas reikalavimas. P0 paliekamas, nors jo atpažinimas silpnas.
+0–5D etapai baigti, PR #11 sujungtas į main. Modelių versija `20261113-125330`. 6A–6E funkcionalumas įgyvendintas ir sujungtas PR #14–#18; modelių mokymas nuo 5D nekeistas. Šis dokumentas aprašo jau atliktą eksperimentą ir istorinį jo vertinimo planą. P0 paliekamas, nors jo atpažinimas silpnas.
 
 - 40 024 importuoti GitHub įrašai; 23 884 sėkmingos DI anotacijos (19 412 tinkamų, 4 472 netinkamų).
 - 18 267 mokymo ir validacijos pavyzdžiai; 1 120 atrinktų testo įrašų, iš jų 901 tinkamas (visi 901 su DI etalonu); 30 pilotinių įrašų.
@@ -107,3 +107,7 @@ Išsami analizė ir skaičiai – [DATA_QUALITY_REPORT.md](DATA_QUALITY_REPORT.m
 - Pagrindinė metrika – macro-F1 kiekvienam laukui atskirai; papildomai precision / recall / F1 pagal klasę, confusion matrix, bootstrap 95 % intervalai; prioritetui ir sudėtingumui (tvarkos skalė) – Cohen kappa su kvadratiniais svoriais.
 - DI žymos laikomos „silver“: pateikti DI ir žmogaus sutapimą testo rinkinyje (accuracy, Cohen kappa) ir atskirai aptarti, kad prioriteto bei sudėtingumo žymos iš teksto yra mažiau patikimos.
 - Tyrimo rizika: repozitorijų šablonai ir klasių priklausomybė nuo repozitorijos gali sukelti leakage; kaip papildomą eksperimentą atlikti skirstymą pagal repozitoriją (žr. 4 skyrių).
+
+## Galutinė rezultatų interpretacija
+
+Tikslus modelio rezultatų šaltinis – [`../models/training_report.md`](../models/training_report.md) ir [`../models/training_report.json`](../models/training_report.json), versija `20261113-125330`. DI etalono 901 testo įraše: kategorija accuracy 0,6426 / macro-F1 0,6222; sudėtingumas 0,6970 / 0,6914; prioritetas 0,6593 / 0,4820. P0 atpažinimo F1 0,000 (tik 2 testo pavyzdžiai). Tai **sutapimas su Claude sugeneruotomis žymomis**, ne nepriklausomas žmogaus vertinimas ir ne garantija realioje įmonėje. Ankstesni 5B rezultatai (kitas testavimo rinkinys) nėra tiesiogiai palyginami. 

@@ -1,14 +1,16 @@
 # Claude Code darbo užklausos
 
-0–5D etapai baigti, PR #11 sujungtas į main. 6 etapas patvirtintas darbo vadovo aptarimu: viena organizacija, paskyros ir rolės (6A), kategorijų paskirstymas (6B), klaidų prisiėmimas (6C), išbaigtas dizainas (6D), apžvalgos (6E). 6A–6D sujungti į main (PR #14–#17), 6E įgyvendintas šakoje `claude/phase-6e-final-functionality`; 7 etapas nepradėtas. Toliau pateikta aktuali užklausos forma, o ankstesnės užklausos išsaugotos kaip istorija.
+Projektas užbaigtas kaip akademinis vienos organizacijos prototipas; 0–5D ir 6A–6E realizacija sujungta į `main` (paskutinis PR #18, 2026-12-02). Dėstytojas patvirtino esamą programą 2026-12-12. Naujos funkcijos neplanuojamos. Ankstesnės etapų / darbo šakų pastabos žemiau paliktos kaip kūrimo istorija, o ne dabartinė projekto būsena. Paskutinio funkcionalumo etapo ataskaitoje nurodyta `690 passed` (Claude aplinka); šio dokumentacijos pakeitimo metu automatinių testų nepaleista. Modelio versija `20261113-125330`; vertinimo rezultatai – sutapimas su DI sugeneruotomis etaloninėmis žymomis, ne nepriklausomas žmogaus įvertintas tikslumas.
+
+Ankstesnės Claude Code užklausos ir etapų gairės toliau saugomos **tik kaip istorinis darbo žurnalas**. Naujos plėtros užduoties nėra.
 
 ## Aktualus darbo principas
 
 Dirbk tik pagal naują naudotojo užduotį. Perskaityk CLAUDE.md, ARCHITECTURE.md ir aktualią docs/IMPLEMENTATION_PLAN.md dalį. Patikrink git status, pradėk nuo naujausios main versijos ir naudok atskirą šaką. Nekeisk apmokytų modelių, vietinės DB, autentifikacijos ar svetainės be aiškaus reikalavimo. Mokamų API užklausų nevykdyk be leidimo. Testų rezultatus pateik tik faktiškai juos paleidęs. Jei užduotis tik dokumentacinė, keisk tik esamus dokumentus.
 
-## Nauja artimiausia užklausa
+## Ankstesnė planuota užklausa (istorinė, nevykdyti automatiškai)
 
-Po 6E sujungimo – 7: galutinė kokybės patikra, klaidų taisymas ir dokumentacijos užbaigimas (be naujo funkcionalumo). Išsaugoti 6A–6E teisių tikrinimą, vienintelę `routed_reports_sql` apibrėžtį ir `workflow_service` / `classification_service` transakcijas.
+6E sujungtas PR #18. Programą dėstytojas patvirtino. Be naujo naudotojo prašymo 7 etapo kodo pakeitimų nepradėti; šiame dokumentacijos PR tik suderinti aprašymai. Išsaugoti 6A–6E teisių tikrinimą, vienintelę `routed_reports_sql` apibrėžtį ir `workflow_service` / `classification_service` transakcijas.
 
 Istoriškai: 6A – users, tik tester registracija, `.env` admin perėjimas, `reporter_user_id`, „Mano pranešimai“ (įgyvendinta). 6B – `developer_categories`, `/admin/users`, `/developer/dashboard`, paskirstymas pagal kategoriją (įgyvendinta). 6C – prisiėmimas, kategorijos keitimas, komentarai, veiksmų istorija; `needs_review` tik įspėjimas (įgyvendinta).
 
