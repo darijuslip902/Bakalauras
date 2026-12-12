@@ -1,9 +1,8 @@
 # Sistemos architektūra
 
-## Dabartinė realizacija (6A–6D sujungtos, 6E šakoje) ir 6 etapo planas (2026-12-02)
+## Galutinė realizacija (2026-12-12; 0–6E sujungti)
 
-0–5D etapai baigti, PR #11 sujungtas į main. Modelių versija `20261113-125330`. 6 etapo reikalavimai aptarti su darbo vadovu ir pasirinkta vienos organizacijos kryptis. 6A–6D sujungti į main (PR #14–#17). **6E įgyvendintas šakoje `claude/phase-6e-final-functionality`** (žr. 13 skyrių „6E – įgyvendinta“); 7 etapas nepradėtas. Statistikos puslapis nėra privalomas. P0 paliekamas, nors jo atpažinimas silpnas.
-
+Projektas užbaigtas kaip akademinis vienos organizacijos prototipas; 0–5D ir 6A–6E realizacija sujungta į `main` (paskutinis PR #18, 2026-12-02). Dėstytojas patvirtino esamą programą 2026-12-12. Naujos funkcijos neplanuojamos. Ankstesnės etapų / darbo šakų pastabos žemiau paliktos kaip kūrimo istorija, o ne dabartinė projekto būsena. Paskutinio funkcionalumo etapo ataskaitoje nurodyta `690 passed` (Claude aplinka); šio dokumentacijos pakeitimo metu automatinių testų nepaleista. Modelio versija `20261113-125330`; vertinimo rezultatai – sutapimas su DI sugeneruotomis etaloninėmis žymomis, ne nepriklausomas žmogaus įvertintas tikslumas.
 - 40 024 importuoti GitHub įrašai; 23 884 sėkmingos DI anotacijos (19 412 tinkamų, 4 472 netinkamų).
 - 18 267 mokymo ir validacijos pavyzdžiai; 1 120 atrinktų testo įrašų, iš jų 901 tinkamas (visi 901 su DI etalonu); 30 pilotinių įrašų.
 - 243 artimi testo dublikatai pašalinti iš mokymo. Bendra DI žymėjimo kaina 4,5948 USD.
@@ -28,7 +27,7 @@ Pirmoji versija:
 - pateikia modelio vertinimo ataskaitą;
 - saugo duomenis lokaliai SQLite faile.
 
-Esama 5D versija sąmoningai **nepriskiria atsakingo programuotojo**, nekeičia GitHub issues, nerašo į GitHub API, svetainėje nenaudoja mokamos LLM API (ji naudojama tik vienkartiniam mokymo duomenų žymėjimui atskirais scenarijais, žr. 5 skyriaus `ai_annotations`), netreniruoja milžiniško neuroninio tinklo ir neturi mikroservisų ar atskiro JavaScript SPA.
+Istorinė 5D versija (iki 6C) sąmoningai **nepriskyrė atsakingo programuotojo**, nekeičia GitHub issues, nerašo į GitHub API, svetainėje nenaudoja mokamos LLM API (ji naudojama tik vienkartiniam mokymo duomenų žymėjimui atskirais scenarijais, žr. 5 skyriaus `ai_annotations`), netreniruoja milžiniško neuroninio tinklo ir neturi mikroservisų ar atskiro JavaScript SPA.
 
 ## 2. Naudojamas technologijų rinkinys
 
@@ -283,23 +282,23 @@ Pradinis modelis: `Pipeline(TfidfVectorizer(...), LogisticRegression(...))`. Tek
 
 ---
 
-## 6 etapo sprendimas (2026-11-27; planas, dar NEĮGYVENDINTA)
+## 6 etapo projektavimo sprendimo istorija (2026-11-27; vėliau įgyvendinta)
 
-Darbo vadovo aptartas kitas etapas: išbaigti naudotojų sąsają, įdiegti registraciją, kelias paskyras, teisių valdymą ir klaidų priskyrimą pagal klasifikavimo kategoriją. **Dabar taikoma viena organizacija / vienas diegimas**. Kelių organizacijų atskyrimas (multi-tenancy, `company_id`) **nėra šio etapo dalis**; ateityje galima išplėsti, jei bus reikalavimas. Šiame pakeitime atnaujinti tik dokumentai: šiame skyriuje aprašytos 6A–6E funkcijos nėra realizuotos, kol neatsiras atskiri programinio kodo PR.
+Darbo vadovo aptartas kitas etapas: išbaigti naudotojų sąsają, įdiegti registraciją, kelias paskyras, teisių valdymą ir klaidų priskyrimą pagal klasifikavimo kategoriją. **Dabar taikoma viena organizacija / vienas diegimas**. Kelių organizacijų atskyrimas (multi-tenancy, `company_id`) **nėra šio etapo dalis**; ateityje galima išplėsti, jei bus reikalavimas. Šis tekstas fiksuoja 2026-11-27 projektavimo sprendimą; vėliau 6A–6E realizuoti ir sujungti PR #14–#18. Galutinę elgseną aprašo žemiau esančios realizacijos pastabos ir README.
 
 Patvirtinta darbų seka: **6A** paskyros, registracija, prisijungimas ir rolės; **6B** programuotojo specializacijų (vienas arba kelios kategorijos) priskyrimas ir saugus klaidų matomumo / paskirstymo valdymas; **6C** klaidos prisiėmimas, komentarai ir istorija; **6D** vientisas, mobiliesiems pritaikytas visų puslapių dizainas; **6E** pagal rolę pritaikytos apžvalgos. Kiekvienas etapas atskira šaka / PR, `main` neliesti tiesiogiai. 7 etapas – galutinis testavimas ir dokumentacija.
 
 Esama techninė bazė lieka: Python + FastAPI + Jinja2 + SQLite, vietiniai TF-IDF ir LogisticRegression modeliai, esami `prediction_runs` ir `classification_confirmations`. **Nekeisti ir nepermokyti modelių**, nedaryti mokamų API užklausų, nesukurti „Jira“ integracijos. P0 klasė išlieka, nors silpna. Esami 40 024 importuoti GitHub įrašai, žmogaus ir DI žymos turi likti nepakeisti.
 
-## 13. 6 etapo architektūros plėtra: viena organizacija (PLANUOJAMA)
+## 13. 6 etapo architektūros plėtra: viena organizacija (įgyvendinta; istorinė specifikacija)
 
 ### Naudotojų rolės ir jų ribos
 
-| Rolė | Veiksmai (numatoma 6A–6C) |
+| Rolė | Galutinės realizacijos galimybės |
 |---|---|
 | `guest` (neprisijungęs; ne DB rolė) | Pateikti klaidą vieša forma; nemato sąrašo |
 | `tester` | Savarankiškai registruojasi; pateikia klaidą; mato **tik savo paskyrai susietus** pranešimus ir jų būsenas |
-| `developer` | Mato savo administratoriaus paskirtų kategorijų pranešimus; 6C galės juos prisiimti ir valdyti, tvirtinti klasifikaciją pagal leidimus |
+| `developer` | Mato savo administratoriaus paskirtų kategorijų pranešimus; gali juos prisiimti ir valdyti; savo prisiimtai klaidai patvirtina kategoriją, prioritetą ir sudėtingumą |
 | `admin` | Mato visus pranešimus; suteikia roles, valdo paskyras ir kategorijų priskyrimus; prižiūri importo bei mokymo duomenų įrankius |
 
 Nauja registracija sukuria **tik `tester` rolę**; `developer` ar `admin` teisės suteikiamos tik jau autorizuoto administratoriaus veiksmu. Svečio pateikti įrašai lieka be paskyros savininko; niekas negali jų prisiskirti vien įvedęs ID. Vienos organizacijos diegimas **neleidžia įmonėms atskirai registruotis**. Jei ateityje norėsime multi-tenancy, naujas etapas turės atskirai suprojektuoti organizacijų ir narystės lenteles bei tenant-scoped užklausas.
@@ -360,7 +359,7 @@ Tik pateikimo sluoksnis: maršrutai, kontekstai, CSRF laukai, formų veiksmai, D
 - **Detalės:** kairėje – aprašymas, komentarai, veiksmų istorija; dešinėje – būsena / paskirstymas / atsakingas su formomis, klasifikacija (žmogaus vs. modelio reikšmės, įspėjimai, patvirtinimo forma, techninė informacija `details` bloke), datos. Atsakingas programuotojas rodomas vieną kartą (6C pastaba ištaisyta).
 - **JS:** `app/static/app.js` – mobilusis meniu (`aria-expanded`, Esc), slaptažodžio rodymas, simbolių skaitiklis; be išorinių bibliotekų ir CDN.
 
-### 6E – įgyvendinta (2026-12-02, šaka `claude/phase-6e-final-functionality`)
+### 6E – įgyvendinta ir sujungta (2026-12-02, PR #18)
 
 DB schema nekeista (naujų lentelių, stulpelių ar indeksų nėra).
 
@@ -371,10 +370,14 @@ DB schema nekeista (naujų lentelių, stulpelių ar indeksų nėra).
 - **Naudotojai:** `user_service.query_users()` (LIKE su `ESCAPE '\\'`, `USER_SORTS`), `categories_for_users()` (tik puslapio naudotojams), `category_queues()`. `/admin/users` POST formos siunčia paslėptą `return_query`, kuris iš naujo validuojamas ir naudojamas tik `/admin/users` URL sudaryti.
 - **Neįgyvendinta (sąmoningai):** perskaitymų sekimas, pranešimai, realaus laiko atnaujinimai, produktyvumo reitingai, atskiras modelių analitikos puslapis.
 
-### 7 (tik planas)
+### Po funkcionalumo užbaigimo: kokybės patikros gairės (istorinis 7 etapo planas)
 
 6C: klaidos prisiėmimas / `assigned_user_id`, komentarai (`bug_comments`), audito istorija; senų klasifikacijos patvirtinimų niekada neperrašyti. 6D: vieningas responsyvus viešų ir vidinių puslapių dizainas, prieinami formų laukų pavadinimai ir kontrastas, be React/Node. 6E: pagal rolę pritaikyti dashboard skaičiai, saugūs filtrai, naudotojo paskyros nustatymai ir pranešimų indikatoriai; atskiro ML statistikos puslapio nereikalaujama. 7: galutiniai testai, saugumas, diegimo ir darbo dokumentacija.
 
 ### Perėjimo iš 5D rizikos
 
 Dabartinės šešios lentelės, 40 024 importuotų įrašų ir trys `models/*.joblib` turi likti. `bug_reports` istoriniai įrašai nesusiejami su atsitiktiniais registruotais testuotojais. Administratoriaus esami duomenys ir prisijungimas neturi būti prarasti. Jei pasirinkimas tarp paprastesnio kodo ir leidimų saugumo: rinktis serverio leidimų tikrinimą, be perteklinio karkaso.
+
+## Galutinio sprendimo dokumentavimo pastaba (2026-12-12)
+
+Sistemos realizacija galutinai užfiksuota po PR #18. Ankstesni šiame dokumente palikti 5D / 6A–6E projektavimo skyreliai yra architektūrinių sprendimų istorija; esamai aplikacijos elgsenai vadovautis 6E realizacijos aprašymu, aktualiais maršrutais bei [README](README.md). Vienos organizacijos prototipas: svečio vieša forma, testuotojo nuosavi pranešimai, programuotojo specializacijų eilė / prisiėmimas / klasifikacijos patvirtinimas, administratoriaus globali apžvalga ir paskyrų valdymas. Modeliai įkeliami tik iš patikimos vietinės aplinkos; GitHub Issues importas nekeičia šaltinio. Atliekant šį dokumentacijos užbaigimą neliesta DB schema, modeliai ar programos kodas.
